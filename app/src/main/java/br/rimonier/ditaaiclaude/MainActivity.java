@@ -1,162 +1,366 @@
 package br.rimonier.ditaaiclaude;
 
+import android.Manifest;
 import android.app.Activity;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHidDevice;
+import android.bluetooth.BluetoothHidDeviceAppSdpSettings;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
-import android.view.HapticFeedbackConstants;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-import android.net.wifi.WifiManager;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
-import java.io.InputStream;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.HttpURLConnection;
-import java.net.Inet4Address;
-import java.net.InetSocketAddress;
-import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import org.json.JSONObject;
-import java.net.InetAddress;
-import java.net.NetworkInterface;
-import java.util.Collections;
 
 /**
- * DitaAíClaude (atalhos): a tela inteira é a página assets/index.html
- * (a mesma que o servidor do PC entrega no navegador).
+ * DitaAíClaude (atalhos) v4: o celular vira um TECLADO BLUETOOTH do PC.
+ * Nada para instalar no computador: é só parear uma vez, como um fone.
+ * A tela é a página assets/bt.html.
  */
 public class MainActivity extends Activity {
-    static final int PORTA = 8790, PORTA_ANUNCIO = 8791;
+
+    // Descritor HID de um teclado comum (report id 1: 1 byte de modificadores,
+    // 1 reservado, 6 teclas; saída de 1 byte para os LEDs).
+    static final byte[] DESCRITOR = {
+            0x05, 0x01, 0x09, 0x06, (byte) 0xA1, 0x01, (byte) 0x85, 0x01,
+            0x05, 0x07, 0x19, (byte) 0xE0, 0x29, (byte) 0xE7, 0x15, 0x00, 0x25, 0x01,
+            0x75, 0x01, (byte) 0x95, 0x08, (byte) 0x81, 0x02,
+            (byte) 0x95, 0x01, 0x75, 0x08, (byte) 0x81, 0x01,
+            (byte) 0x95, 0x05, 0x75, 0x01, 0x05, 0x08, 0x19, 0x01, 0x29, 0x05, (byte) 0x91, 0x02,
+            (byte) 0x95, 0x01, 0x75, 0x03, (byte) 0x91, 0x01,
+            (byte) 0x95, 0x06, 0x75, 0x08, 0x15, 0x00, 0x25, 0x65,
+            0x05, 0x07, 0x19, 0x00, 0x29, 0x65, (byte) 0x81, 0x00,
+            (byte) 0xC0
+    };
+
     WebView web;
-    WifiManager.MulticastLock trava;
-    DatagramSocket ouvido;
-    volatile boolean ativo;
+    SharedPreferences prefs;
+    BluetoothAdapter adaptador;
+    volatile BluetoothHidDevice hid;
+    volatile BluetoothDevice pc;
+    volatile boolean registrado;
+    String ultimoTipo = "aviso", ultimoTexto = "Iniciando…";
+
+    final Handler ui = new Handler(Looper.getMainLooper());
+    final ExecutorService fila = Executors.newSingleThreadExecutor();
+    final ExecutorService callbacks = Executors.newSingleThreadExecutor();
+
+    // estado atual do "teclado"
+    int modificadores = 0;
+    final List<Integer> teclas = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        // tela sempre acesa enquanto o app estiver aberto
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(0xFF11161D);
         getWindow().setNavigationBarColor(0xFF11161D);
+        prefs = getSharedPreferences("bt", MODE_PRIVATE);
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#11161D"));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setTextZoom(100);
         web.setHapticFeedbackEnabled(false);
         web.setLongClickable(false);
         web.setOnLongClickListener(v -> true);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                status(ultimoTipo, ultimoTexto);
+            }
+        });
         web.addJavascriptInterface(new Ponte(), "Android");
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl("file:///android_asset/bt.html");
         setContentView(web);
+
+        pedirPermissoes();
+    }
+
+    // ------------------------------------------------------------ permissões
+    void pedirPermissoes() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            List<String> faltam = new ArrayList<>();
+            for (String p : new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE}) {
+                if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) faltam.add(p);
+            }
+            if (!faltam.isEmpty()) {
+                status("aviso", "Permita o acesso ao Bluetooth");
+                requestPermissions(faltam.toArray(new String[0]), 1);
+                return;
+            }
+        }
+        iniciarBluetooth();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        for (int r : res) {
+            if (r != PackageManager.PERMISSION_GRANTED) {
+                status("erro", "Sem permissão de Bluetooth o app não funciona. Abra de novo e permita.");
+                return;
+            }
+        }
+        iniciarBluetooth();
+    }
+
+    // ------------------------------------------------------------ bluetooth
+    void iniciarBluetooth() {
+        BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+        adaptador = bm != null ? bm.getAdapter() : null;
+        if (adaptador == null) {
+            status("erro", "Este celular não tem Bluetooth.");
+            return;
+        }
+        if (!adaptador.isEnabled()) {
+            status("erro", "Ligue o Bluetooth do celular e abra o app de novo.");
+            try { startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)); } catch (Exception ignorado) { }
+            return;
+        }
+        status("aviso", "Preparando o teclado Bluetooth…");
+        boolean ok = adaptador.getProfileProxy(this, new BluetoothProfile.ServiceListener() {
+            @Override
+            public void onServiceConnected(int perfil, BluetoothProfile proxy) {
+                hid = (BluetoothHidDevice) proxy;
+                registrar();
+            }
+
+            @Override
+            public void onServiceDisconnected(int perfil) {
+                hid = null;
+                registrado = false;
+                pc = null;
+                status("erro", "O Bluetooth do celular desligou o modo teclado.");
+            }
+        }, BluetoothProfile.HID_DEVICE);
+        if (!ok) {
+            status("erro", "Este celular não permite virar teclado Bluetooth (perfil HID bloqueado pelo fabricante).");
+            return;
+        }
+        ui.postDelayed(() -> {
+            if (hid == null) status("erro", "Este celular não respondeu ao modo teclado Bluetooth (HID). Talvez o fabricante tenha bloqueado.");
+        }, 5000);
+    }
+
+    void registrar() {
+        try {
+            BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
+                    "DitaAiClaude", "Teclado de atalhos do Claude", "rimonierapps",
+                    BluetoothHidDevice.SUBCLASS1_KEYBOARD, DESCRITOR);
+            boolean ok = hid.registerApp(sdp, null, null, callbacks, retorno);
+            if (!ok) status("erro", "O celular recusou o modo teclado. Feche outros apps de teclado/mouse Bluetooth e abra de novo.");
+        } catch (SecurityException e) {
+            status("erro", "Sem permissão de Bluetooth.");
+        }
+    }
+
+    final BluetoothHidDevice.Callback retorno = new BluetoothHidDevice.Callback() {
+        @Override
+        public void onAppStatusChanged(BluetoothDevice ligado, boolean reg) {
+            registrado = reg;
+            if (!reg) {
+                pc = null;
+                status("erro", "Modo teclado desligado. Abra o app de novo.");
+                return;
+            }
+            if (ligado != null) {
+                pc = ligado;
+                status("ok", "Conectado: " + nome(ligado));
+            } else {
+                conectarSalvo();
+            }
+        }
+
+        @Override
+        public void onConnectionStateChanged(BluetoothDevice d, int estado) {
+            if (estado == BluetoothProfile.STATE_CONNECTED) {
+                pc = d;
+                prefs.edit().putString("pc", d.getAddress()).apply();
+                status("ok", "Conectado: " + nome(d));
+            } else if (estado == BluetoothProfile.STATE_CONNECTING) {
+                status("aviso", "Conectando a " + nome(d) + "…");
+            } else if (estado == BluetoothProfile.STATE_DISCONNECTED) {
+                if (pc != null && pc.equals(d)) pc = null;
+                if (pc == null) status("aviso", "Desconectado de " + nome(d) + ". Toque em ⚙ para conectar.");
+            }
+        }
+
+        @Override
+        public void onGetReport(BluetoothDevice d, byte tipo, byte id, int tamanho) {
+            try { hid.replyReport(d, tipo, id, new byte[8]); } catch (Exception ignorado) { }
+        }
+
+        @Override
+        public void onSetReport(BluetoothDevice d, byte tipo, byte id, byte[] dados) {
+            try { hid.reportError(d, BluetoothHidDevice.ERROR_RSP_SUCCESS); } catch (Exception ignorado) { }
+        }
+    };
+
+    void conectarSalvo() {
+        String end = prefs.getString("pc", "");
+        if (end.isEmpty() || hid == null) {
+            status("aviso", "Pronto. Falta parear com o PC: toque em ⚙.");
+            return;
+        }
+        try {
+            BluetoothDevice d = adaptador.getRemoteDevice(end);
+            status("aviso", "Conectando a " + nome(d) + "…");
+            hid.connect(d);
+        } catch (Exception e) {
+            status("aviso", "Toque em ⚙ para conectar ao PC.");
+        }
+    }
+
+    String nome(BluetoothDevice d) {
+        try {
+            String n = d.getName();
+            return n != null ? n : d.getAddress();
+        } catch (SecurityException e) {
+            return d.getAddress();
+        }
+    }
+
+    // ------------------------------------------------------------ teclas
+    /** Devolve {modificador, tecla} no padrão HID. */
+    static int[] codigo(String nome) {
+        String n = nome.trim().toLowerCase();
+        switch (n) {
+            case "ctrl": case "ctrl_l": case "control": return new int[]{0x01, 0};
+            case "shift": case "shift_l": return new int[]{0x02, 0};
+            case "alt": case "alt_l": return new int[]{0x04, 0};
+            case "cmd": case "win": case "super": return new int[]{0x08, 0};
+            case "ctrl_r": return new int[]{0x10, 0};
+            case "shift_r": return new int[]{0x20, 0};
+            case "alt_gr": case "alt_r": return new int[]{0x40, 0};
+            case "enter": return new int[]{0, 0x28};
+            case "esc": return new int[]{0, 0x29};
+            case "backspace": return new int[]{0, 0x2A};
+            case "tab": return new int[]{0, 0x2B};
+            case "space": return new int[]{0, 0x2C};
+            case "caps_lock": return new int[]{0, 0x39};
+            case "delete": return new int[]{0, 0x4C};
+            case "right": return new int[]{0, 0x4F};
+            case "left": return new int[]{0, 0x50};
+            case "down": return new int[]{0, 0x51};
+            case "up": return new int[]{0, 0x52};
+        }
+        if (n.length() == 1) {
+            char c = n.charAt(0);
+            if (c >= 'a' && c <= 'z') return new int[]{0, 0x04 + (c - 'a')};
+            if (c >= '1' && c <= '9') return new int[]{0, 0x1E + (c - '1')};
+            if (c == '0') return new int[]{0, 0x27};
+        }
+        if (n.startsWith("f")) {
+            try {
+                int f = Integer.parseInt(n.substring(1));
+                if (f >= 1 && f <= 12) return new int[]{0, 0x3A + f - 1};
+            } catch (NumberFormatException ignorado) { }
+        }
+        return new int[]{0, 0};
+    }
+
+    boolean enviar() {
+        BluetoothDevice d = pc;
+        BluetoothHidDevice h = hid;
+        if (d == null || h == null) return false;
+        byte[] r = new byte[8];
+        r[0] = (byte) modificadores;
+        for (int i = 0; i < teclas.size() && i < 6; i++) r[2 + i] = (byte) (int) teclas.get(i);
+        try {
+            return h.sendReport(d, 1, r);
+        } catch (SecurityException e) {
+            return false;
+        }
+    }
+
+    void pausa(int ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException ignorado) { }
+    }
+
+    void apertar(String combo) {
+        for (String p : combo.split("\\+")) {
+            int[] k = codigo(p);
+            if (k[0] != 0) modificadores |= k[0];
+            else if (k[1] != 0 && !teclas.contains(k[1])) teclas.add(k[1]);
+            enviar();
+            pausa(15);
+        }
+    }
+
+    void soltar(String combo) {
+        String[] partes = combo.split("\\+");
+        for (int i = partes.length - 1; i >= 0; i--) {
+            int[] k = codigo(partes[i]);
+            if (k[0] != 0) modificadores &= ~k[0];
+            else teclas.remove(Integer.valueOf(k[1]));
+            enviar();
+            pausa(15);
+        }
+    }
+
+    void soltarTudo() {
+        fila.execute(() -> {
+            modificadores = 0;
+            teclas.clear();
+            enviar();
+        });
+    }
+
+    // ------------------------------------------------------------ tela
+    void status(String tipo, String texto) {
+        ultimoTipo = tipo;
+        ultimoTexto = texto;
+        ui.post(() -> {
+            if (web != null) web.evaluateJavascript("window.sefStatus && window.sefStatus("
+                    + JSONObject.quote(tipo) + "," + JSONObject.quote(texto) + ")", null);
+        });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        ativo = true;
-        ouvirAnuncios();
-        if (web != null) web.evaluateJavascript("window.sefReconectar && window.sefReconectar()", null);
+        if (registrado && pc == null) conectarSalvo();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        ativo = false;
-        try { if (ouvido != null) ouvido.close(); } catch (Exception ignorado) { }
-        try { if (trava != null && trava.isHeld()) trava.release(); } catch (Exception ignorado) { }
+        soltarTudo(); // nunca deixa tecla presa
     }
 
-    void avisarJs(String ip, int porta) {
-        runOnUiThread(() -> web.evaluateJavascript(
-                "window.sefAchouPc && window.sefAchouPc('" + ip + "'," + porta + ")", null));
-    }
-
-    /** Escuta o "estou aqui" que o servidor do PC manda pela rede. */
-    void ouvirAnuncios() {
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
         try {
-            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-            if (wm != null) {
-                trava = wm.createMulticastLock("ditaaiclaude");
-                trava.setReferenceCounted(false);
-                trava.acquire();
+            if (hid != null) {
+                if (registrado) hid.unregisterApp();
+                adaptador.closeProfileProxy(BluetoothProfile.HID_DEVICE, hid);
             }
         } catch (Exception ignorado) { }
-        new Thread(() -> {
-            try {
-                DatagramSocket s = new DatagramSocket(null);
-                s.setReuseAddress(true);
-                s.setBroadcast(true);
-                s.bind(new InetSocketAddress(PORTA_ANUNCIO));
-                ouvido = s;
-                byte[] buf = new byte[512];
-                while (ativo) {
-                    DatagramPacket p = new DatagramPacket(buf, buf.length);
-                    s.receive(p);
-                    JSONObject j = new JSONObject(new String(p.getData(), 0, p.getLength(), "UTF-8"));
-                    if (!"ditaaiclaude".equals(j.optString("app"))) continue;
-                    avisarJs(p.getAddress().getHostAddress(), j.optInt("porta", PORTA));
-                }
-            } catch (Exception ignorado) { }
-        }).start();
-    }
-
-    /** Plano B: testa todos os endereços da rede (x.x.x.1 a 254) ao mesmo tempo. */
-    void varrerRede() {
-        new Thread(() -> {
-            String meu = new Ponte().ipLocal();
-            AtomicBoolean achou = new AtomicBoolean(false);
-            if (meu.isEmpty()) {
-                runOnUiThread(() -> web.evaluateJavascript("window.sefFimBusca && window.sefFimBusca(false)", null));
-                return;
-            }
-            String pre = meu.substring(0, meu.lastIndexOf('.') + 1);
-            ExecutorService ex = Executors.newFixedThreadPool(48);
-            for (int i = 1; i < 255; i++) {
-                final String ip = pre + i;
-                if (ip.equals(meu)) continue;
-                ex.submit(() -> {
-                    if (achou.get()) return;
-                    HttpURLConnection c = null;
-                    try {
-                        c = (HttpURLConnection) new URL("http://" + ip + ":" + PORTA + "/ping").openConnection();
-                        c.setConnectTimeout(600);
-                        c.setReadTimeout(800);
-                        InputStream in = c.getInputStream();
-                        byte[] b = new byte[300];
-                        int n = in.read(b);
-                        if (n > 0 && new String(b, 0, n, "UTF-8").contains("ditaaiclaude")
-                                && achou.compareAndSet(false, true)) {
-                            avisarJs(ip, PORTA);
-                        }
-                    } catch (Exception ignorado) {
-                    } finally {
-                        if (c != null) c.disconnect();
-                    }
-                });
-            }
-            ex.shutdown();
-            try { ex.awaitTermination(20, TimeUnit.SECONDS); } catch (InterruptedException ignorado) { }
-            final boolean ok = achou.get();
-            runOnUiThread(() -> web.evaluateJavascript("window.sefFimBusca && window.sefFimBusca(" + ok + ")", null));
-        }).start();
     }
 
     @Override
@@ -165,36 +369,72 @@ public class MainActivity extends Activity {
     }
 
     class Ponte {
+        /** tipo: "tocar", "apertar" (segurar) ou "soltar". */
         @JavascriptInterface
-        public void vibrar(int ms) {
+        public boolean acao(String combo, String tipo) {
+            if (pc == null) return false;
+            fila.execute(() -> {
+                if ("tocar".equals(tipo)) {
+                    apertar(combo);
+                    pausa(40);
+                    soltar(combo);
+                } else if ("apertar".equals(tipo)) {
+                    apertar(combo);
+                } else if ("soltar".equals(tipo)) {
+                    soltar(combo);
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public String pareados() {
+            JSONArray a = new JSONArray();
             try {
-                Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-                if (v == null) return;
-                v.vibrate(VibrationEffect.createOneShot(Math.max(1, ms), VibrationEffect.DEFAULT_AMPLITUDE));
-            } catch (Exception ignorado) {
-                runOnUiThread(() -> web.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY));
+                if (adaptador != null) {
+                    for (BluetoothDevice d : adaptador.getBondedDevices()) {
+                        JSONObject o = new JSONObject();
+                        o.put("nome", nome(d));
+                        o.put("end", d.getAddress());
+                        o.put("atual", pc != null && pc.equals(d));
+                        a.put(o);
+                    }
+                }
+            } catch (Exception ignorado) { }
+            return a.toString();
+        }
+
+        @JavascriptInterface
+        public void conectar(String end) {
+            if (hid == null || adaptador == null) return;
+            prefs.edit().putString("pc", end).apply();
+            try {
+                BluetoothDevice d = adaptador.getRemoteDevice(end);
+                if (pc != null && !pc.equals(d)) hid.disconnect(pc);
+                status("aviso", "Conectando a " + nome(d) + "…");
+                hid.connect(d);
+            } catch (Exception e) {
+                status("erro", "Não consegui conectar. Pareie de novo pelo PC.");
             }
         }
 
         @JavascriptInterface
-        public void procurar() {
-            varrerRede();
+        public void ficarVisivel() {
+            ui.post(() -> {
+                try {
+                    Intent i = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
+                    i.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 180);
+                    startActivity(i);
+                } catch (Exception ignorado) { }
+            });
         }
 
-        /** IP do celular no Wi-Fi, para procurar o PC na mesma rede. */
         @JavascriptInterface
-        public String ipLocal() {
+        public void vibrar(int ms) {
             try {
-                for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                    if (!ni.isUp() || ni.isLoopback()) continue;
-                    String nome = ni.getName();
-                    if (!nome.startsWith("wlan") && !nome.startsWith("eth") && !nome.startsWith("ap")) continue;
-                    for (InetAddress a : Collections.list(ni.getInetAddresses())) {
-                        if (a instanceof Inet4Address && a.isSiteLocalAddress()) return a.getHostAddress();
-                    }
-                }
+                Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (v != null) v.vibrate(VibrationEffect.createOneShot(Math.max(1, ms), VibrationEffect.DEFAULT_AMPLITUDE));
             } catch (Exception ignorado) { }
-            return "";
         }
     }
 }

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>DitaAíClaude (atalhos)</title>
+<style>
+  :root {
+    --fundo: #11161d; --cartao: #1b2330; --borda: #2a3546; --texto: #e8edf3;
+    --fraco: #8d9bb0; --laranja: #e07a3f; --laranja2: #ff9a5c; --verde: #3fb27f;
+    --vermelho: #e0524f; --amarelo: #e0b13f; --azul: #4f8fe0;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; padding: 10px 10px 14px; gap: 10px; }
+
+  header { display: flex; align-items: center; gap: 8px; }
+  #luz { width: 12px; height: 12px; border-radius: 50%; background: var(--amarelo); flex: none; }
+  #luz.ok { background: var(--verde); }
+  #luz.erro { background: var(--vermelho); }
+  #status { flex: 1; font-size: 14px; color: var(--fraco); line-height: 1.3; }
+  #btnConf { background: none; border: 1px solid var(--borda); color: var(--texto);
+    border-radius: 10px; padding: 6px 12px; font-size: 18px; }
+
+  #topo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; flex: 1; overflow-y: auto; }
+  .b { border: 1px solid var(--borda); background: var(--cartao); color: var(--texto);
+    border-radius: 14px; font-size: 16px; font-weight: 600; padding: 10px 6px;
+    min-height: 64px; touch-action: none; transition: transform .06s, background .06s; }
+  .b small { display: block; font-size: 11px; font-weight: 400; color: var(--fraco); margin-top: 3px; }
+  .b.ativo { transform: scale(.96); background: #2b3a50; }
+  .b.erro { border-color: var(--vermelho); }
+
+  #baixo { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; height: 38vh; min-height: 220px; }
+  #enter { background: #1d3a2e; border-color: #2c5a45; font-size: 20px; }
+  #ditado { display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
+  #ditado .b { background: #1c2c44; border-color: #2d4466; }
+  #principal { background: linear-gradient(160deg, var(--laranja2), var(--laranja));
+    border: none; color: #fff; font-size: 19px; border-radius: 20px; }
+  #principal small { color: #ffe9dc; }
+  #principal.ativo { background: var(--vermelho); transform: scale(.97); }
+
+  #conf { position: fixed; left: 0; right: 0; top: 0; background: #0b0f15; display: none;
+    flex-direction: column; padding: 16px; gap: 10px; border-bottom: 1px solid var(--borda); z-index: 5;
+    max-height: 85vh; overflow-y: auto; }
+  #conf.aberta { display: flex; }
+  #conf h3 { margin: 4px 0 0; font-size: 15px; color: var(--fraco); font-weight: 600; }
+  #conf button { font-size: 16px; padding: 12px 14px; border-radius: 10px; text-align: left;
+    border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); }
+  #conf button.forte { background: var(--azul); border: none; }
+  #conf button.atual { border-color: var(--verde); }
+  .dica { font-size: 13px; color: var(--fraco); line-height: 1.45; }
+</style>
+</head>
+<body>
+<header>
+  <div id="luz"></div>
+  <div id="status">Iniciando…</div>
+  <button id="btnConf" aria-label="Conectar">⚙</button>
+</header>
+
+<div id="topo"></div>
+
+<div id="baixo">
+  <button class="b" id="enter">⏎<small>Enter</small></button>
+  <div id="ditado"></div>
+  <button class="b" id="principal">🎙️ Segurar<small>solte para enviar</small></button>
+</div>
+
+<div id="conf">
+  <h3>Escolha o PC</h3>
+  <div id="lista"></div>
+  <h3>Primeira vez? Parear com o PC</h3>
+  <div class="dica">1. Toque no botão abaixo (o celular fica visível por 3 minutos).<br>
+    2. No PC: <b>Configurações → Bluetooth → Adicionar dispositivo → Bluetooth</b> e escolha este celular.<br>
+    3. Confirme o código nos dois. Pronto: ele aparece na lista acima.</div>
+  <button id="visivel" class="forte">📡 Deixar o celular visível</button>
+  <button id="fechar">Fechar</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const NATIVO = window.Android || null;
+  const $ = (s) => document.querySelector(s);
+
+  // Os atalhos. teclas: combinação separada por "+".
+  const BOTOES = [
+    { lugar: "principal", rotulo: "Segurar para falar", teclas: "caps_lock", modo: "segurar" },
+    { lugar: "ditado", rotulo: "Iniciar ditado", teclas: "cmd+h", modo: "tocar" },
+    { lugar: "ditado", rotulo: "Parar ditado", teclas: "cmd+h", modo: "tocar" },
+    { lugar: "enter", rotulo: "Enter", teclas: "enter", modo: "tocar" },
+    { lugar: "topo", rotulo: "Abrir Claude", teclas: "ctrl+alt+space", modo: "tocar" },
+    { lugar: "topo", rotulo: "Voz do Claude", teclas: "ctrl_l+ctrl_r", modo: "tocar" },
+    { lugar: "topo", rotulo: "Esc", teclas: "esc", modo: "tocar" },
+    { lugar: "topo", rotulo: "Apagar palavra", teclas: "ctrl+backspace", modo: "tocar" },
+    { lugar: "topo", rotulo: "Desfazer", teclas: "ctrl+z", modo: "tocar" },
+    { lugar: "topo", rotulo: "Nova linha", teclas: "shift+enter", modo: "tocar" }
+  ];
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+  function bonito(t) {
+    const m = { cmd: "Win", ctrl: "Ctrl", ctrl_l: "Ctrl esq", ctrl_r: "Ctrl dir", alt: "Alt",
+      shift: "Shift", space: "Espaço", enter: "Enter", esc: "Esc", backspace: "⌫", caps_lock: "Caps" };
+    return t.split("+").map((p) => m[p] || p.toUpperCase()).join(" + ");
+  }
+  function vibrar(ms) { try { NATIVO && NATIVO.vibrar(ms); } catch (e) {} }
+  function acao(teclas, tipo) {
+    if (!NATIVO) return false;
+    try { return NATIVO.acao(teclas, tipo); } catch (e) { return false; }
+  }
+
+  // status vindo do Android
+  window.sefStatus = function (tipo, texto) {
+    $("#status").textContent = texto;
+    $("#luz").className = tipo === "ok" ? "ok" : tipo === "erro" ? "erro" : "";
+    if (tipo === "ok") $("#conf").classList.remove("aberta");
+  };
+
+  function ligar(el, b) {
+    let preso = false;
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (x) {}
+      el.classList.add("ativo");
+      vibrar(25);
+      if (b.modo === "segurar") { preso = true; acao(b.teclas, "apertar"); }
+    });
+    const fim = (cancelou) => {
+      if (!el.classList.contains("ativo")) return;
+      el.classList.remove("ativo");
+      if (b.modo === "segurar") {
+        if (!preso) return;
+        preso = false;
+        vibrar(40);
+        acao(b.teclas, "soltar");
+      } else if (!cancelou) {
+        if (!acao(b.teclas, "tocar")) {
+          el.classList.add("erro");
+          setTimeout(() => el.classList.remove("erro"), 800);
+        }
+      }
+    };
+    el.addEventListener("pointerup", () => fim(false));
+    el.addEventListener("pointercancel", () => fim(true));
+    el.addEventListener("lostpointercapture", () => fim(true));
+  }
+
+  BOTOES.forEach((b) => {
+    let el;
+    if (b.lugar === "principal") el = $("#principal");
+    else if (b.lugar === "enter") el = $("#enter");
+    else {
+      el = document.createElement("button");
+      el.className = "b";
+      el.innerHTML = esc(b.rotulo) + "<small>" + esc(bonito(b.teclas)) + "</small>";
+      (b.lugar === "ditado" ? $("#ditado") : $("#topo")).appendChild(el);
+    }
+    ligar(el, b);
+  });
+
+  // painel ⚙
+  function montarLista() {
+    const lista = $("#lista");
+    lista.innerHTML = "";
+    let itens = [];
+    try { itens = JSON.parse(NATIVO ? NATIVO.pareados() : "[]"); } catch (e) {}
+    if (!itens.length) {
+      lista.innerHTML = '<div class="dica">Nenhum aparelho pareado ainda. Siga os passos abaixo.</div>';
+      return;
+    }
+    itens.forEach((d) => {
+      const b = document.createElement("button");
+      b.style.width = "100%";
+      b.style.marginBottom = "6px";
+      if (d.atual) b.className = "atual";
+      b.textContent = (d.atual ? "✅ " : "💻 ") + d.nome;
+      b.onclick = () => { NATIVO.conectar(d.end); };
+      lista.appendChild(b);
+    });
+  }
+  $("#btnConf").onclick = () => { montarLista(); $("#conf").classList.toggle("aberta"); };
+  $("#fechar").onclick = () => $("#conf").classList.remove("aberta");
+  $("#visivel").onclick = () => { try { NATIVO.ficarVisivel(); } catch (e) {} };
+
+  if (!NATIVO) window.sefStatus("erro", "Esta tela só funciona dentro do app no celular.");
+})();
+</script>
+</body>
+</html>

@@ -7,20 +7,20 @@ Controle remoto de atalhos do Claude no PC, pelo celular Android, no mesmo Wi-Fi
 - **Enter** (esquerda): envia.
 - **No alto**: Abrir Claude (Ctrl + Alt + Espaço), Voz do Claude (Ctrl esq + Ctrl dir), Esc, Apagar palavra, Desfazer, Nova linha.
 
-## Como usar
+## Como usar (v4: Bluetooth)
 
-1. **No PC**: baixe a pasta `pc/` e dê dois cliques em `iniciar.bat` (Windows) ou rode `./iniciar.sh` (Linux X11). Precisa do Python 3.
-2. Na primeira vez o Windows pede para liberar o firewall: clique em **Sim**.
-3. **No celular**: abra o app. Ele acha o PC sozinho e conecta (o PC se anuncia na rede).
-4. Se não achar, toque em ⚙ e digite o IP que aparece na janela do PC.
+O celular vira um **teclado Bluetooth** do PC. Não precisa instalar nada no computador.
 
-Sem o app, também funciona no navegador do celular: abra `http://IP-do-PC:8790`.
+1. Abra o app e permita o Bluetooth.
+2. Toque em ⚙ → **Deixar o celular visível**.
+3. No PC: **Configurações → Bluetooth → Adicionar dispositivo → Bluetooth** e escolha o celular. Confirme o código.
+4. Pronto. Nas próximas vezes ele conecta sozinho ao abrir o app.
 
-Para abrir sozinho com o Windows: `iniciar-com-o-windows.bat`.
+A pasta `pc/` é da versão antiga (Wi-Fi) e não é mais necessária.
 
 ## Trocar os atalhos
 
-Edite `pc/config.json` (criado na 1ª execução) e reinicie o servidor. O celular puxa os botões do PC.
+Os botões ficam em `app/src/main/assets/bt.html` (lista `BOTOES`).
 
 | Campo | Valores |
 |---|---|
