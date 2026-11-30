@@ -86,7 +86,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v12</span>
+  <span id="versao">v13</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -145,7 +145,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v12";
+  const VERSAO = "v13";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -282,7 +282,7 @@
   // ----- segurar Linux: ditado por voz (arrastar para a esquerda cancela) -----
   (function () {
     const el = $("#segLinux");
-    const LIMITE_CANCELAR = 70;
+    const LIMITE_CANCELAR = 45;
     let preso = false;
     let cancelar = false;
     let x0 = 0;
@@ -291,7 +291,7 @@
       el.classList.toggle("cancelar", preso && cancelar);
       if (preso) {
         window.sefStatus(cancelar ? "erro" : "aviso",
-          cancelar ? "Solte para CANCELAR" : "Ouvindo… solte para enviar");
+          cancelar ? "Solte para CANCELAR" : "Ouvindo… solte envia · ← cancela");
       }
     }
 
@@ -307,27 +307,32 @@
 
       const mover = (ev) => {
         if (!preso) return;
-        const cancelarAgora = (ev.clientX - x0) < -LIMITE_CANCELAR;
-        if (cancelarAgora !== cancelar) { cancelar = cancelarAgora; vibrar(cancelar ? 30 : 15); }
-        visual();
+        if ((ev.clientX - x0) < -LIMITE_CANCELAR && !cancelar) {
+          cancelar = true;                 // fica cancelado até soltar
+          vibrar(35);
+          visual();
+        }
       };
-      const soltar = () => {
-        document.removeEventListener("pointermove", mover);
-        document.removeEventListener("pointerup", soltar);
-        document.removeEventListener("pointercancel", soltar);
+      const aoSoltar = () => terminar(false);
+      const aoCancelar = () => terminar(true);
+      const terminar = (ehCancelamento) => {
+        window.removeEventListener("pointermove", mover, true);
+        window.removeEventListener("pointerup", aoSoltar, true);
+        window.removeEventListener("pointercancel", aoCancelar, true);
         if (!preso) return;
+        const cancelado = cancelar || ehCancelamento;
         preso = false;
         el.classList.remove("ativo", "cancelar");
-        vibrar(cancelar ? 20 : 40);
+        vibrar(cancelado ? 20 : 40);
         try {
-          if (cancelar) { NATIVO && NATIVO.falarCancelar(); }
+          if (cancelado) { NATIVO && NATIVO.falarCancelar(); }
           else { NATIVO && NATIVO.falarConfirmar(); }
         } catch (x) {}
         cancelar = false;
       };
-      document.addEventListener("pointermove", mover);
-      document.addEventListener("pointerup", soltar);
-      document.addEventListener("pointercancel", soltar);
+      window.addEventListener("pointermove", mover, true);
+      window.addEventListener("pointerup", aoSoltar, true);
+      window.addEventListener("pointercancel", aoCancelar, true);
     });
   })();
 
