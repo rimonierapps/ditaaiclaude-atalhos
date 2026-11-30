@@ -76,6 +76,7 @@
     2. No PC: <b>Configurações → Bluetooth → Adicionar dispositivo → Bluetooth</b> e escolha este celular.<br>
     3. Confirme o código nos dois. Pronto: ele aparece na lista acima.</div>
   <button id="visivel" class="forte">📡 Deixar o celular visível</button>
+  <button id="wifi">🌐 Wi-Fi (servidor no PC, funciona no Linux)</button>
   <button id="fechar">Fechar</button>
 </div>
 
@@ -183,6 +184,7 @@
   }
   $("#btnConf").onclick = () => { montarLista(); $("#conf").classList.toggle("aberta"); };
   $("#fechar").onclick = () => $("#conf").classList.remove("aberta");
+  $("#wifi").onclick = () => { location.href = "file:///android_asset/index.html"; };
   $("#visivel").onclick = () => { try { NATIVO.ficarVisivel(); } catch (e) {} };
 
   if (!NATIVO) window.sefStatus("erro", "Esta tela só funciona dentro do app no celular.");

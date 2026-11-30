@@ -58,6 +58,7 @@
 </style>
 </head>
 <body>
+<a id="voltarBt" href="#" style="display:none;position:fixed;top:8px;left:8px;z-index:50;font:600 13px/1 system-ui;color:#9cc7ff;text-decoration:none;background:#0b0f15;border:1px solid #2b3648;border-radius:999px;padding:8px 12px">← Bluetooth</a>
 <header>
   <div id="luz"></div>
   <div id="status">Desconectado</div>
@@ -89,6 +90,11 @@
   "use strict";
   const PORTA = 8790;
   const NATIVO = window.Android || null;          // ponte do app Android
+  if (NATIVO) {
+    const voltar = document.getElementById("voltarBt");
+    voltar.style.display = "inline-block";
+    voltar.onclick = (e) => { e.preventDefault(); location.href = "file:///android_asset/bt.html"; };
+  }
   const NO_PC = location.protocol.startsWith("http"); // página servida pelo próprio PC
 
   const BOTOES_PADRAO = [
