@@ -608,6 +608,21 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------ voz
+    String acumulado = "";
+    String ultimoParcial = "";
+    volatile boolean segurando;
+    volatile boolean jaEnviado;
+
+    Intent intencaoEscuta() {
+        Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        return i;
+    }
+
     void iniciarFala() {
         ui.post(() -> {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -623,55 +638,97 @@ public class MainActivity extends Activity {
                 fala = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
                 fala.setRecognitionListener(new Ouvinte());
             }
-            Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
-            i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-            i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            acumulado = "";
+            ultimoParcial = "";
+            jaEnviado = false;
             falaCancelada = false;
+            segurando = true;
             ouvindo = true;
             status("aviso", "Ouvindo… solte para enviar.");
             try {
-                fala.startListening(i);
+                fala.startListening(intencaoEscuta());
             } catch (Exception e) {
+                segurando = false;
                 ouvindo = false;
                 status("erro", "Não consegui ouvir: " + e.getMessage());
             }
         });
     }
 
+    /** O reconhecedor encerra sozinho nas pausas; enquanto o dedo está preso,
+        ele apenas acumula e volta a ouvir — nada é enviado. */
+    void continuarOuvindo() {
+        ui.postDelayed(() -> {
+            if (!segurando || falaCancelada || fala == null) return;
+            try {
+                fala.startListening(intencaoEscuta());
+            } catch (Exception ignorado) {
+                segurando = false;
+            }
+        }, 120);
+    }
+
     void pararFala(boolean confirmar) {
+        segurando = false;
         ouvindo = false;
-        if (!confirmar) falaCancelada = true;
+        if (!confirmar) {
+            falaCancelada = true;
+            jaEnviado = true;
+        }
         ui.post(() -> {
             if (fala == null) return;
             status("aviso", confirmar ? "Enviando o que foi falado…" : "Cancelando…");
             try { fala.stopListening(); } catch (Exception ignorado) { }
+            if (confirmar) {
+                enviarAcumulado();
+                // se o resultado final não vier, usa o último texto parcial
+                ui.postDelayed(() -> {
+                    if (!jaEnviado && acumulado.trim().isEmpty() && !ultimoParcial.trim().isEmpty()) {
+                        acumulado = ultimoParcial;
+                        enviarAcumulado();
+                    }
+                }, 900);
+            }
         });
+    }
+
+    /** Envia só ao soltar; o Enter vai depois de todo o texto. */
+    void enviarAcumulado() {
+        if (jaEnviado) return;
+        String texto = acumulado.trim();
+        if (texto.isEmpty()) return;
+        jaEnviado = true;
+        mostrarFala(texto);
+        enviarTexto(texto, true);
+        acumulado = "";
+        ultimoParcial = "";
     }
 
     void resultadoFala(Bundle dados, boolean fim) {
         java.util.ArrayList<String> lista = dados.getStringArrayList(
                 android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
-        final String texto = (lista != null && !lista.isEmpty()) ? lista.get(0) : "";
-        if (!fim) {
-            if (!texto.isEmpty()) mostrarFala(texto);
-            return;
-        }
-        ouvindo = false;
+        String texto = (lista != null && !lista.isEmpty()) ? lista.get(0) : "";
         if (falaCancelada) {
             falaCancelada = false;
-            status("aviso", "Cancelado.");
             return;
         }
-        if (texto.isEmpty()) {
-            status("erro", "Não entendi. Segure e fale de novo.");
+        if (!fim) {
+            ultimoParcial = texto;
+            if (!texto.isEmpty()) {
+                mostrarFala(acumulado.isEmpty() ? texto : acumulado + " " + texto);
+            }
             return;
         }
-        mostrarFala(texto);
-        // digita todo o texto e SÓ DEPOIS pressiona Enter
-        enviarTexto(texto, true);
+        ultimoParcial = "";
+        if (!texto.isEmpty()) {
+            acumulado = acumulado.isEmpty() ? texto : acumulado + " " + texto;
+            mostrarFala(acumulado);
+        }
+        if (segurando) {
+            continuarOuvindo();
+            return;
+        }
+        enviarAcumulado();
     }
 
     void mostrarFala(String texto) {
@@ -692,7 +749,19 @@ public class MainActivity extends Activity {
         public void onEndOfSpeech() { }
         public void onEvent(int tipo, Bundle b) { }
         public void onError(int codigo) {
+            if (falaCancelada) {
+                falaCancelada = false;
+                status("aviso", "Cancelado.");
+                return;
+            }
+            // 6 = silêncio, 7 = não entendeu, 8 = ocupado: segue ouvindo
+            if (segurando && (codigo == 6 || codigo == 7 || codigo == 8)) {
+                continuarOuvindo();
+                return;
+            }
+            segurando = false;
             ouvindo = false;
+            if (jaEnviado) return;
             status("erro", "Ditado: erro " + codigo + ". Segure de novo.");
         }
         public void onResults(Bundle b) { resultadoFala(b, true); }
