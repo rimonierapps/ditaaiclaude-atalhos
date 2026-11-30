@@ -221,10 +221,25 @@ public class MainActivity extends Activity {
 
     final Handler ui = new Handler(Looper.getMainLooper());
 
+    final android.content.BroadcastReceiver btEstado = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (!BluetoothAdapter.ACTION_STATE_CHANGED.equals(i.getAction())) return;
+            int estado = i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1);
+            if (estado == BluetoothAdapter.STATE_ON) {
+                status("aviso", "Bluetooth ligado; preparando o teclado…");
+                iniciarBluetooth();
+            } else if (estado == BluetoothAdapter.STATE_OFF) {
+                status("erro", "Bluetooth desligado. Ligue para reconectar.");
+            }
+        }
+    };
+
     // Ditado por voz (botão Segurar Linux)
     android.speech.SpeechRecognizer fala;
     volatile boolean ouvindo;
     volatile boolean falaCancelada;
+    int tentativasReconexao;
     final ExecutorService fila = Executors.newSingleThreadExecutor();
     final ExecutorService callbacks = Executors.newSingleThreadExecutor();
 
@@ -239,6 +254,10 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xFF11161D);
         getWindow().setNavigationBarColor(0xFF11161D);
         prefs = getSharedPreferences("bt", MODE_PRIVATE);
+        try {
+            registerReceiver(btEstado, new android.content.IntentFilter(
+                    BluetoothAdapter.ACTION_STATE_CHANGED));
+        } catch (Exception ignorado) { }
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#11161D"));
@@ -266,7 +285,11 @@ public class MainActivity extends Activity {
     void pedirPermissoes() {
         if (Build.VERSION.SDK_INT >= 31) {
             List<String> faltam = new ArrayList<>();
-            for (String p : new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE}) {
+            List<String> pedir = new ArrayList<>();
+            pedir.add(Manifest.permission.BLUETOOTH_CONNECT);
+            pedir.add(Manifest.permission.BLUETOOTH_ADVERTISE);
+            if (Build.VERSION.SDK_INT >= 33) pedir.add(Manifest.permission.POST_NOTIFICATIONS);
+            for (String p : pedir) {
                 if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) faltam.add(p);
             }
             if (!faltam.isEmpty()) {
@@ -338,7 +361,11 @@ public class MainActivity extends Activity {
                     "DitaAiClaude", "Teclado de atalhos do Claude", "rimonierapps",
                     BluetoothHidDevice.SUBCLASS1_KEYBOARD, DESCRITOR);
             boolean ok = hid.registerApp(sdp, null, null, callbacks, retorno);
-            if (!ok) status("erro", "O celular recusou o modo teclado. Feche outros apps de teclado/mouse Bluetooth e abra de novo.");
+            if (!ok) {
+                status("erro", "O celular recusou o modo teclado. Feche outros apps de teclado/mouse Bluetooth e abra de novo.");
+            } else {
+                iniciarServico();
+            }
         } catch (SecurityException e) {
             status("erro", "Sem permissão de Bluetooth.");
         }
@@ -365,13 +392,17 @@ public class MainActivity extends Activity {
         public void onConnectionStateChanged(BluetoothDevice d, int estado) {
             if (estado == BluetoothProfile.STATE_CONNECTED) {
                 pc = d;
+                tentativasReconexao = 0;
                 prefs.edit().putString("pc", d.getAddress()).apply();
                 status("ok", "Conectado: " + nome(d));
             } else if (estado == BluetoothProfile.STATE_CONNECTING) {
                 status("aviso", "Conectando a " + nome(d) + "…");
             } else if (estado == BluetoothProfile.STATE_DISCONNECTED) {
                 if (pc != null && pc.equals(d)) pc = null;
-                if (pc == null) status("aviso", "Desconectado de " + nome(d) + ". Toque em ⚙ para conectar.");
+                if (pc == null) {
+                    status("aviso", "Desconectado de " + nome(d) + ". Reconectando…");
+                    agendarReconexao();
+                }
             }
         }
 
@@ -536,6 +567,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        try { unregisterReceiver(btEstado); } catch (Exception ignorado) { }
         try {
             if (hid != null) {
                 if (registrado) hid.unregisterApp();
@@ -547,6 +579,32 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         moveTaskToBack(true);
+    }
+
+    // ------------------------------------------------------------ serviço
+    void iniciarServico() {
+        try {
+            Intent i = new Intent(this, ServicoTeclado.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+            else startService(i);
+        } catch (Exception ignorado) { }
+    }
+
+    /** Tenta reconectar sozinho, com espera crescente. */
+    void agendarReconexao() {
+        final String end = prefs.getString("pc", "");
+        if (end.isEmpty()) return;
+        tentativasReconexao++;
+        long espera = tentativasReconexao <= 8 ? 5000L : 30000L;
+        ui.postDelayed(() -> {
+            if (hid == null || !registrado || pc != null) return;
+            try {
+                BluetoothDevice d = adaptador.getRemoteDevice(end);
+                status("aviso", "Reconectando… (tentativa " + tentativasReconexao + ")");
+                hid.connect(d);
+            } catch (Exception ignorado) { }
+            agendarReconexao();
+        }, espera);
     }
 
     // ------------------------------------------------------------ voz
@@ -719,6 +777,18 @@ public class MainActivity extends Activity {
         }
 
         /** Começa a ouvir; o texto reconhecido é enviado ao soltar. */
+        /** Reconecta ao último PC sem passar pelas configurações. */
+        @JavascriptInterface
+        public void reconectar() {
+            tentativasReconexao = 0;
+            String end = prefs.getString("pc", "");
+            if (end.isEmpty()) {
+                status("aviso", "Nenhum PC salvo. Use ⚙ para parear.");
+                return;
+            }
+            conectar(end);
+        }
+
         @JavascriptInterface
         public void falarIniciar() {
             iniciarFala();

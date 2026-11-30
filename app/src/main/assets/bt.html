@@ -86,7 +86,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v11</span>
+  <span id="versao">v12</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -145,7 +145,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v11";
+  const VERSAO = "v12";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -181,6 +181,13 @@
     if (!NATIVO) return false;
     try { return NATIVO.acao(teclas, tipo); } catch (e) { return false; }
   }
+
+  function reconectarAgora() {
+    vibrar(20);
+    try { NATIVO && NATIVO.reconectar(); } catch (e) {}
+  }
+  $("#status").onclick = reconectarAgora;
+  $("#luz").onclick = reconectarAgora;
 
   window.sefStatus = function (tipo, texto) {
     $("#status").textContent = texto;
