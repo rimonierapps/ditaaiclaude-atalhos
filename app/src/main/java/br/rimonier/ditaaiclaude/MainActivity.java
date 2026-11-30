@@ -51,7 +51,16 @@ public class MainActivity extends Activity {
             (byte) 0x95, 0x01, 0x75, 0x03, (byte) 0x91, 0x01,
             (byte) 0x95, 0x06, 0x75, 0x08, 0x15, 0x00, 0x25, 0x65,
             0x05, 0x07, 0x19, 0x00, 0x29, 0x65, (byte) 0x81, 0x00,
-            (byte) 0xC0
+            (byte) 0xC0,
+            // Mouse (report id 2): botões, X, Y e roda
+            0x05, 0x01, 0x09, 0x02, (byte) 0xA1, 0x01, 0x85, 0x02,
+            0x09, 0x01, (byte) 0xA1, 0x00,
+            0x05, 0x09, 0x19, 0x01, 0x29, 0x05, 0x15, 0x00, 0x25, 0x01,
+            0x75, 0x01, 0x95, 0x05, (byte) 0x81, 0x02,
+            0x95, 0x01, 0x75, 0x03, (byte) 0x81, 0x01,
+            0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38,
+            0x15, (byte) 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x03, (byte) 0x81, 0x06,
+            (byte) 0xC0, (byte) 0xC0
     };
 
     // Caractere -> sequência de teclas no layout ABNT2 do PC (teclas mortas
@@ -481,6 +490,22 @@ public class MainActivity extends Activity {
     }
 
     /** Relatório cru de uma tecla com modificadores, sem mexer no estado global. */
+    /** Relatório de mouse (report id 2): botões, dx, dy, roda. */
+    boolean enviarMouse(int botoes, int dx, int dy, int roda) {
+        BluetoothDevice d = pc;
+        BluetoothHidDevice h = hid;
+        if (d == null || h == null) return false;
+        int bx = Math.max(-127, Math.min(127, dx));
+        int by = Math.max(-127, Math.min(127, dy));
+        int br = Math.max(-127, Math.min(127, roda));
+        byte[] r = new byte[]{(byte) botoes, (byte) bx, (byte) by, (byte) br};
+        try {
+            return h.sendReport(d, 2, r);
+        } catch (SecurityException e) {
+            return false;
+        }
+    }
+
     boolean enviarRaw(int mods, int usage) {
         BluetoothDevice d = pc;
         BluetoothHidDevice h = hid;
@@ -856,6 +881,21 @@ public class MainActivity extends Activity {
                 return;
             }
             conectar(end);
+        }
+
+        @JavascriptInterface
+        public void mouseMover(int dx, int dy) {
+            enviarMouse(0, dx, dy, 0);
+        }
+
+        @JavascriptInterface
+        public void mouseClique(int botao, boolean apertado) {
+            enviarMouse(apertado ? (1 << Math.max(0, botao - 1)) : 0, 0, 0, 0);
+        }
+
+        @JavascriptInterface
+        public void mouseRoda(int delta) {
+            enviarMouse(0, 0, 0, delta);
         }
 
         @JavascriptInterface

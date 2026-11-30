@@ -80,16 +80,20 @@
   .linha { display: flex; gap: 8px; }
   .linha button { flex: 1; text-align: center; }
   .dica { font-size: 12px; color: var(--fraco); line-height: 1.45; }
+  #padArea { height: 38vh; min-height: 160px; background: #0b0f15; border: 1px dashed var(--borda);
+    border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    color: var(--fraco); font-size: 13px; touch-action: none; }
 </style>
 </head>
 <body>
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v15</span>
+  <span id="versao">v16</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
+  <button class="hbtn" id="btnMouse" title="Mouse do PC">🖱</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
 
@@ -124,6 +128,20 @@
   <button id="fechar">Fechar</button>
 </div>
 
+<div id="pad" class="painel">
+  <h3>Mouse do PC</h3>
+  <div id="padArea">Arraste aqui para mover · toque para clicar</div>
+  <div class="linha">
+    <button id="padEsq">Clique esquerdo</button>
+    <button id="padDir">Clique direito</button>
+  </div>
+  <div class="linha">
+    <button id="padRodaCima">Rolar ↑</button>
+    <button id="padRodaBaixo">Rolar ↓</button>
+  </div>
+  <button id="padFechar">Fechar</button>
+</div>
+
 <div id="addConf" class="painel">
   <h3>Novo atalho</h3>
   <input id="addNome" placeholder="Nome (ex.: Copiar)">
@@ -145,7 +163,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v15";
+  const VERSAO = "v16";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -155,6 +173,7 @@
     { rotulo: "Apagar palavra", teclas: "ctrl+backspace", modo: "tocar" },
     { rotulo: "Desfazer", teclas: "ctrl+z", modo: "tocar" },
     { rotulo: "Nova linha", teclas: "shift+enter", modo: "tocar" },
+    { rotulo: "Tab", teclas: "tab", modo: "tocar" },
     { rotulo: "Iniciar ditado", teclas: "cmd+h", modo: "tocar" },
     { rotulo: "Parar ditado", teclas: "cmd+h", modo: "tocar" }
   ];
@@ -404,6 +423,41 @@
   $("#btnConf").onclick = () => { montarLista(); $("#conf").classList.toggle("aberta"); };
   $("#fechar").onclick = () => $("#conf").classList.remove("aberta");
   $("#visivel").onclick = () => { try { NATIVO.ficarVisivel(); } catch (e) {} };
+
+  // ----- mouse -----
+  function cliqueMouse(botao) {
+    try { NATIVO && NATIVO.mouseClique(botao, true); } catch (e) {}
+    setTimeout(() => { try { NATIVO && NATIVO.mouseClique(botao, false); } catch (e) {} }, 40);
+  }
+  $("#btnMouse").onclick = () => { $("#pad").classList.toggle("aberta"); };
+  $("#padFechar").onclick = () => $("#pad").classList.remove("aberta");
+  $("#padEsq").onclick = () => cliqueMouse(1);
+  $("#padDir").onclick = () => cliqueMouse(2);
+  $("#padRodaCima").onclick = () => { try { NATIVO && NATIVO.mouseRoda(1); } catch (e) {} };
+  $("#padRodaBaixo").onclick = () => { try { NATIVO && NATIVO.mouseRoda(-1); } catch (e) {} };
+
+  (function () {
+    const area = $("#padArea");
+    let px = 0, py = 0, t0 = 0, moveu = false;
+    area.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      px = t.clientX; py = t.clientY; t0 = Date.now(); moveu = false;
+    }, { passive: false });
+    area.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      const dx = Math.round((t.clientX - px) * 1.6);
+      const dy = Math.round((t.clientY - py) * 1.6);
+      if (Math.abs(t.clientX - px) > 1 || Math.abs(t.clientY - py) > 1) moveu = true;
+      px = t.clientX; py = t.clientY;
+      if (dx !== 0 || dy !== 0) { try { NATIVO && NATIVO.mouseMover(dx, dy); } catch (x) {} }
+    }, { passive: false });
+    area.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      if (!moveu && Date.now() - t0 < 300) cliqueMouse(1);
+    }, { passive: false });
+  })();
 
   // ----- adicionar / excluir / restaurar -----
   $("#btnAdd").onclick = () => {
