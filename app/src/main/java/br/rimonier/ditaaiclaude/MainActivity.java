@@ -634,23 +634,19 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------ digitar
     void digitarTexto(String texto) {
+        enviarTexto(texto, false);
+    }
+
+    /** Digita o texto e, se pedido, pressiona Enter no fim. */
+    void enviarTexto(String texto, boolean comEnter) {
         if (texto == null || texto.isEmpty()) return;
         String t = texto.replace("\r", "").replace("\t", " ");
         final String conteudo = t;
         fila.execute(() -> {
-            for (int i = 0; i < conteudo.length(); i++) {
-                char c = conteudo.charAt(i);
-                if (c == '\n') {
-                    enviarRaw(0, 0x28); pausa(30);
-                    enviarRaw(0, 0); pausa(30);
-                    continue;
-                }
-                int[][] seq = TEXTO.get(String.valueOf(c));
-                if (seq == null) continue;
-                for (int[] passo : seq) {
-                    enviarRaw(passo[0], passo[1]); pausa(22);
-                    enviarRaw(0, 0); pausa(22);
-                }
+            digitarAgora(conteudo);
+            if (comEnter) {
+                enviarRaw(0, 0x28); pausa(30);
+                enviarRaw(0, 0); pausa(30);
             }
             final String enviado = conteudo;
             web.post(() -> {
@@ -659,8 +655,27 @@ public class MainActivity extends Activity {
                             "window.sefEnviado && window.sefEnviado(" + JSONObject.quote(enviado) + ")", null);
                 } catch (Exception ignorado) { }
             });
-            status("ok", "Texto enviado (" + conteudo.length() + " caracteres)");
+            status("ok", (comEnter ? "Enviado" : "Texto digitado")
+                    + " (" + conteudo.length() + " caracteres)");
         });
+    }
+
+    /** Laço de digitação; roda na fila, nunca na thread da interface. */
+    void digitarAgora(String conteudo) {
+        for (int i = 0; i < conteudo.length(); i++) {
+            char c = conteudo.charAt(i);
+            if (c == '\n') {
+                enviarRaw(0, 0x28); pausa(30);
+                enviarRaw(0, 0); pausa(30);
+                continue;
+            }
+            int[][] seq = TEXTO.get(String.valueOf(c));
+            if (seq == null) continue;
+            for (int[] passo : seq) {
+                enviarRaw(passo[0], passo[1]); pausa(22);
+                enviarRaw(0, 0); pausa(22);
+            }
+        }
     }
 
     class Ponte {
@@ -686,6 +701,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void digitar(String texto) {
             digitarTexto(texto);
+        }
+
+        /** Envia o texto e pressiona Enter no PC. */
+        @JavascriptInterface
+        public void enviar(String texto) {
+            enviarTexto(texto, true);
         }
 
         /** Começa a ouvir; o texto reconhecido é enviado ao soltar. */
