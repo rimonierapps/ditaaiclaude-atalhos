@@ -53,13 +53,16 @@
 
   #rodape { display: flex; flex-direction: column; gap: 8px; }
   #rodapeAcoes { display: flex; gap: 8px; align-items: stretch; }
+  #campoWrap { position: relative; flex: 1; display: flex; }
   #texto { width: 100%; min-height: 56px; max-height: 20vh; background: #0b0f15; color: var(--texto);
-    border: 1px solid #2b3648; border-radius: 10px; padding: 9px;
+    border: 1px solid #2b3648; border-radius: 10px; padding: 9px 52px 9px 9px;
     font: 16px/1.35 system-ui, sans-serif; resize: none; }
+  #enter { position: absolute; right: 8px; bottom: 8px; width: 38px; height: 38px;
+    border-radius: 10px; font-size: 17px; background: #1d3a2e; border: 1px solid #2c5a45;
+    color: var(--texto); padding: 0; min-height: 0; }
   #texto:focus { border-color: var(--verde); outline: none; }
   #digitar { flex: 1; font-size: 14px; background: #1c2c44; border-color: #2d4466; }
   #enviar { flex: 1; font-size: 14px; background: #1d3a2e; border-color: #2c5a45; }
-  #enter { width: 20%; font-size: 18px; background: #263040; border-color: #2c3a4a; }
   .mini { width: 15%; min-height: 56px; font-size: 18px; }
 
   .painel { position: fixed; left: 0; right: 0; top: 0; background: #0b0f15; display: none;
@@ -82,7 +85,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v9</span>
+  <span id="versao">v10</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -97,13 +100,15 @@
 </div>
 
 <div id="rodape">
-  <textarea id="texto" placeholder="Digite ou dite aqui…" enterkeyhint="send"></textarea>
+  <div id="campoWrap">
+    <textarea id="texto" placeholder="Digite ou dite aqui…" enterkeyhint="send"></textarea>
+    <button id="enter" title="Enter">⏎</button>
+  </div>
   <div id="rodapeAcoes">
     <button class="b mini" id="restaurar" title="Restaurar a última enviada">↺</button>
     <button class="b mini" id="limpar" title="Limpar tudo">✕</button>
     <button class="b" id="digitar">Digitar<small>no PC</small></button>
     <button class="b" id="enviar">Enviar<small>texto + Enter</small></button>
-    <button class="b" id="enter">⏎<small>Enter</small></button>
   </div>
 </div>
 
@@ -139,7 +144,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v9";
+  const VERSAO = "v10";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -301,13 +306,7 @@
     limparCampo();
   }
   $("#digitar").onclick = enviarCampo;
-  $("#enviar").onclick = () => {
-    const texto = $("#texto").value;
-    if (!texto) { acao("enter", "tocar"); return; }
-    ultimoEnviado = texto;
-    try { if (NATIVO) NATIVO.enviar(texto); } catch (e) {}
-    limparCampo();
-  };
+  $("#enviar").onclick = enviarComEnter;
   $("#limpar").onclick = limparCampo;
   $("#restaurar").onclick = () => {
     if (!ultimoEnviado) { window.sefStatus("aviso", "Nada enviado ainda."); return; }
@@ -318,7 +317,19 @@
     if (typeof texto === "string" && texto) ultimoEnviado = texto;
     limparCampo();
   };
-  $("#enter").onclick = () => { vibrar(25); acao("enter", "tocar"); };
+  function enviarComEnter() {
+    const texto = $("#texto").value;
+    if (!texto) { vibrar(25); acao("enter", "tocar"); return; }
+    ultimoEnviado = texto;
+    try { if (NATIVO) NATIVO.enviar(texto); } catch (e) {}
+    limparCampo();
+  }
+  $("#enter").onclick = enviarComEnter;
+  $("#texto").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    enviarComEnter();
+  });
 
   // ----- painel de conexão -----
   function montarLista() {
