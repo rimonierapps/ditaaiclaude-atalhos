@@ -636,7 +636,6 @@ public class MainActivity extends Activity {
     void digitarTexto(String texto) {
         if (texto == null || texto.isEmpty()) return;
         String t = texto.replace("\r", "").replace("\t", " ");
-        if (t.length() > 4000) t = t.substring(0, 4000);
         final String conteudo = t;
         fila.execute(() -> {
             for (int i = 0; i < conteudo.length(); i++) {
@@ -653,6 +652,13 @@ public class MainActivity extends Activity {
                     enviarRaw(0, 0); pausa(22);
                 }
             }
+            final String enviado = conteudo;
+            web.post(() -> {
+                try {
+                    if (web != null) web.evaluateJavascript(
+                            "window.sefEnviado && window.sefEnviado(" + JSONObject.quote(enviado) + ")", null);
+                } catch (Exception ignorado) { }
+            });
             status("ok", "Texto enviado (" + conteudo.length() + " caracteres)");
         });
     }
