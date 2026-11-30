@@ -64,7 +64,7 @@
   #texto:focus { border-color: var(--verde); outline: none; }
   #digitar { flex: 1; font-size: 14px; background: #1c2c44; border-color: #2d4466; }
   #enviar { flex: 1; font-size: 14px; background: #1d3a2e; border-color: #2c5a45; }
-  .mini { width: 15%; min-height: 56px; font-size: 18px; }
+  .mini { width: 13%; min-height: 56px; font-size: 18px; }
 
   .painel { position: fixed; left: 0; right: 0; top: 0; background: #0b0f15; display: none;
     flex-direction: column; padding: 16px; gap: 10px; border-bottom: 1px solid var(--borda); z-index: 5;
@@ -89,11 +89,10 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v16</span>
+  <span id="versao">v17</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
-  <button class="hbtn" id="btnMouse" title="Mouse do PC">🖱</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
 
@@ -112,6 +111,7 @@
   <div id="rodapeAcoes">
     <button class="b mini" id="restaurar" title="Restaurar a última enviada">↺</button>
     <button class="b mini" id="limpar" title="Limpar tudo">✕</button>
+    <button class="b mini" id="btnMouse" title="Mouse do PC">🖱</button>
     <button class="b" id="digitar">Digitar<small>no PC</small></button>
     <button class="b" id="enviar">Enviar<small>texto + Enter</small></button>
   </div>
@@ -163,7 +163,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v16";
+  const VERSAO = "v17";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
