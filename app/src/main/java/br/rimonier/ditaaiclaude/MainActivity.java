@@ -220,6 +220,10 @@ public class MainActivity extends Activity {
     String ultimoTipo = "aviso", ultimoTexto = "Iniciando…";
 
     final Handler ui = new Handler(Looper.getMainLooper());
+
+    // Ditado por voz (botão Segurar Linux)
+    android.speech.SpeechRecognizer fala;
+    volatile boolean ouvindo;
     final ExecutorService fila = Executors.newSingleThreadExecutor();
     final ExecutorService callbacks = Executors.newSingleThreadExecutor();
 
@@ -276,6 +280,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
+        if (req == 2) {
+            status("aviso", "Microfone liberado. Segure o botão vermelho de novo.");
+            return;
+        }
         for (int r : res) {
             if (r != PackageManager.PERMISSION_GRANTED) {
                 status("erro", "Sem permissão de Bluetooth o app não funciona. Abra de novo e permita.");
@@ -540,6 +548,115 @@ public class MainActivity extends Activity {
         moveTaskToBack(true);
     }
 
+    // ------------------------------------------------------------ voz
+    void iniciarFala() {
+        ui.post(() -> {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2);
+                status("aviso", "Permita o microfone e segure de novo.");
+                return;
+            }
+            if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
+                status("erro", "Ditado do Android indisponível neste aparelho.");
+                return;
+            }
+            if (fala == null) {
+                fala = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+                fala.setRecognitionListener(new Ouvinte());
+            }
+            Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            ouvindo = true;
+            status("aviso", "Ouvindo… solte para enviar.");
+            try {
+                fala.startListening(i);
+            } catch (Exception e) {
+                ouvindo = false;
+                status("erro", "Não consegui ouvir: " + e.getMessage());
+            }
+        });
+    }
+
+    void pararFala() {
+        ouvindo = false;
+        ui.post(() -> {
+            if (fala == null) return;
+            status("aviso", "Enviando o que foi falado…");
+            try { fala.stopListening(); } catch (Exception ignorado) { }
+        });
+    }
+
+    void resultadoFala(Bundle dados, boolean fim) {
+        java.util.ArrayList<String> lista = dados.getStringArrayList(
+                android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+        final String texto = (lista != null && !lista.isEmpty()) ? lista.get(0) : "";
+        if (!fim) {
+            if (!texto.isEmpty()) mostrarFala(texto);
+            return;
+        }
+        ouvindo = false;
+        if (texto.isEmpty()) {
+            status("erro", "Não entendi. Segure e fale de novo.");
+            return;
+        }
+        mostrarFala(texto);
+        digitarTexto(texto);
+    }
+
+    void mostrarFala(String texto) {
+        final String t = texto;
+        web.post(() -> {
+            try {
+                if (web != null) web.evaluateJavascript(
+                        "window.sefFala && window.sefFala(" + JSONObject.quote(t) + ")", null);
+            } catch (Exception ignorado) { }
+        });
+    }
+
+    class Ouvinte implements android.speech.RecognitionListener {
+        public void onReadyForSpeech(Bundle b) { }
+        public void onBeginningOfSpeech() { }
+        public void onRmsChanged(float f) { }
+        public void onBufferReceived(byte[] b) { }
+        public void onEndOfSpeech() { }
+        public void onEvent(int tipo, Bundle b) { }
+        public void onError(int codigo) {
+            ouvindo = false;
+            status("erro", "Ditado: erro " + codigo + ". Segure de novo.");
+        }
+        public void onResults(Bundle b) { resultadoFala(b, true); }
+        public void onPartialResults(Bundle b) { resultadoFala(b, false); }
+    }
+
+    // ------------------------------------------------------------ digitar
+    void digitarTexto(String texto) {
+        if (texto == null || texto.isEmpty()) return;
+        String t = texto.replace("\r", "").replace("\t", " ");
+        if (t.length() > 4000) t = t.substring(0, 4000);
+        final String conteudo = t;
+        fila.execute(() -> {
+            for (int i = 0; i < conteudo.length(); i++) {
+                char c = conteudo.charAt(i);
+                if (c == '\n') {
+                    enviarRaw(0, 0x28); pausa(30);
+                    enviarRaw(0, 0); pausa(30);
+                    continue;
+                }
+                int[][] seq = TEXTO.get(String.valueOf(c));
+                if (seq == null) continue;
+                for (int[] passo : seq) {
+                    enviarRaw(passo[0], passo[1]); pausa(22);
+                    enviarRaw(0, 0); pausa(22);
+                }
+            }
+            status("ok", "Texto enviado (" + conteudo.length() + " caracteres)");
+        });
+    }
+
     class Ponte {
         /** tipo: "tocar", "apertar" (segurar) ou "soltar". */
         @JavascriptInterface
@@ -562,27 +679,18 @@ public class MainActivity extends Activity {
         /** Digita no PC o texto digitado/ditado no celular (layout ABNT2). */
         @JavascriptInterface
         public void digitar(String texto) {
-            if (texto == null || texto.isEmpty()) return;
-            String t = texto.replace("\r", "").replace("\t", " ");
-            if (t.length() > 4000) t = t.substring(0, 4000);
-            final String conteudo = t;
-            fila.execute(() -> {
-                for (int i = 0; i < conteudo.length(); i++) {
-                    char c = conteudo.charAt(i);
-                    if (c == '\n') {
-                        enviarRaw(0, 0x28); pausa(30);
-                        enviarRaw(0, 0); pausa(30);
-                        continue;
-                    }
-                    int[][] seq = TEXTO.get(String.valueOf(c));
-                    if (seq == null) continue;
-                    for (int[] passo : seq) {
-                        enviarRaw(passo[0], passo[1]); pausa(22);
-                        enviarRaw(0, 0); pausa(22);
-                    }
-                }
-                status("ok", "Texto enviado (" + conteudo.length() + " caracteres)");
-            });
+            digitarTexto(texto);
+        }
+
+        /** Começa a ouvir; o texto reconhecido é enviado ao soltar. */
+        @JavascriptInterface
+        public void falarIniciar() {
+            iniciarFala();
+        }
+
+        @JavascriptInterface
+        public void falarParar() {
+            pararFala();
         }
 
         @JavascriptInterface
