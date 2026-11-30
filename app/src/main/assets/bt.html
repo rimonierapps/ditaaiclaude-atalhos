@@ -86,7 +86,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v14</span>
+  <span id="versao">v15</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -145,7 +145,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v14";
+  const VERSAO = "v15";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -279,7 +279,7 @@
     el.addEventListener("lostpointercapture", fim);
   })();
 
-  // ----- segurar Linux: ditado por voz (arrastar para a esquerda cancela) -----
+  // ----- segurar Linux: ditado por voz (toque com captura; arrastar cancela) -----
   (function () {
     const el = $("#segLinux");
     const LIMITE_CANCELAR = 45;
@@ -295,45 +295,51 @@
       }
     }
 
+    function terminar(ehCancelamento) {
+      if (!preso) return;
+      const cancelado = cancelar || ehCancelamento;
+      preso = false;
+      cancelar = false;
+      el.classList.remove("ativo", "cancelar");
+      vibrar(cancelado ? 20 : 40);
+      try {
+        if (cancelado) { NATIVO && NATIVO.falarCancelar(); }
+        else { NATIVO && NATIVO.falarConfirmar(); }
+      } catch (x) {}
+    }
+
     el.addEventListener("contextmenu", (e) => e.preventDefault());
-    el.addEventListener("pointerdown", (e) => {
+
+    // touchstart/move/end têm captura implícita no elemento: a soltura só chega
+    // quando o dedo realmente sai da tela.
+    el.addEventListener("touchstart", (e) => {
       e.preventDefault();
       if (preso) return;
-      preso = true; cancelar = false; x0 = e.clientX;
+      preso = true; cancelar = false;
+      x0 = e.touches[0].clientX;
       el.classList.add("ativo");
       vibrar(25);
       try { NATIVO && NATIVO.falarIniciar(); } catch (x) {}
       visual();
+    }, { passive: false });
 
-      const mover = (ev) => {
-        if (!preso) return;
-        if ((ev.clientX - x0) < -LIMITE_CANCELAR && !cancelar) {
-          cancelar = true;                 // fica cancelado até soltar
-          vibrar(35);
-          visual();
-        }
-      };
-      const aoSoltar = () => terminar(false);
-      const aoCancelar = () => terminar(true);
-      const terminar = (ehCancelamento) => {
-        window.removeEventListener("pointermove", mover, true);
-        window.removeEventListener("pointerup", aoSoltar, true);
-        window.removeEventListener("pointercancel", aoCancelar, true);
-        if (!preso) return;
-        const cancelado = cancelar || ehCancelamento;
-        preso = false;
-        el.classList.remove("ativo", "cancelar");
-        vibrar(cancelado ? 20 : 40);
-        try {
-          if (cancelado) { NATIVO && NATIVO.falarCancelar(); }
-          else { NATIVO && NATIVO.falarConfirmar(); }
-        } catch (x) {}
-        cancelar = false;
-      };
-      window.addEventListener("pointermove", mover, true);
-      window.addEventListener("pointerup", aoSoltar, true);
-      window.addEventListener("pointercancel", aoCancelar, true);
-    });
+    el.addEventListener("touchmove", (e) => {
+      if (!preso) return;
+      e.preventDefault();
+      const x = e.touches[0].clientX;
+      if ((x - x0) < -LIMITE_CANCELAR && !cancelar) {
+        cancelar = true;
+        vibrar(35);
+        visual();
+      }
+    }, { passive: false });
+
+    el.addEventListener("touchend", (e) => { e.preventDefault(); terminar(false); }, { passive: false });
+    el.addEventListener("touchcancel", () => terminar(true));
+
+    // fallback para quem usa mouse/teclado (emulador, desktop)
+    el.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") terminar(false); });
+    el.addEventListener("pointercancel", (e) => { if (e.pointerType === "mouse") terminar(true); });
   })();
 
   // ----- rodapé -----
