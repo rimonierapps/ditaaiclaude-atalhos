@@ -42,7 +42,12 @@
   .b.excluir::after { content: "×"; position: absolute; top: 2px; right: 7px; color: var(--vermelho);
     font-size: 18px; font-weight: 700; }
 
-  #meio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 24vh; min-height: 150px; }
+  #meio { display: grid; grid-template-columns: 1fr 0.75fr 1fr; gap: 8px; height: 24vh; min-height: 150px; }
+  #padInline { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; background: #0b0f15; border: 1px dashed var(--borda); border-radius: 18px;
+    color: var(--fraco); font-size: 20px; touch-action: none; }
+  #padInline small { font-size: 10px; }
+  .arrastando { opacity: .55; outline: 2px dashed var(--azul); }
   .seg { border-radius: 18px; font-size: 17px; }
   #segW11 { background: linear-gradient(160deg, var(--laranja2), var(--laranja)); border: none; color: #fff; }
   #segW11 small { color: #ffe9dc; }
@@ -55,7 +60,7 @@
   #rodape { display: flex; flex-direction: column; gap: 8px; }
   #rodapeAcoes { display: flex; gap: 8px; align-items: stretch; }
   #campoWrap { position: relative; flex: 1; display: flex; }
-  #texto { width: 100%; min-height: 56px; max-height: 20vh; background: #0b0f15; color: var(--texto);
+  #texto { width: 100%; min-height: 56px; background: #0b0f15; color: var(--texto);
     border: 1px solid #2b3648; border-radius: 10px; padding: 9px 52px 9px 9px;
     font: 16px/1.35 system-ui, sans-serif; resize: none; }
   #enter { position: absolute; right: 8px; bottom: 8px; width: 38px; height: 38px;
@@ -89,7 +94,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v19</span>
+  <span id="versao">v20</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -99,8 +104,9 @@
 <div id="topo"></div>
 
 <div id="meio">
-  <button class="b seg" id="segW11">🎙️ Segurar<small>Caps Lock (W11)</small></button>
-  <button class="b seg" id="segLinux">🎙️ Segurar<small>solte envia · ← cancela</small></button>
+  <button class="b seg" id="segW11">🎙️ Segurar (W11)<small>Caps Lock</small></button>
+  <div id="padInline">🖱<small>arraste aqui</small></div>
+  <button class="b seg" id="segLinux">🎙️ Segurar (Linux)<small>solte envia · ← cancela</small></button>
 </div>
 
 <div id="rodape">
@@ -163,10 +169,11 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v19";
+  const VERSAO = "v20";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
+    { rotulo: "Nova conversa (DSH)", teclas: "ctrl+alt+n", modo: "tocar" },
     { rotulo: "Abrir Claude", teclas: "ctrl+alt+space", modo: "tocar" },
     { rotulo: "Voz do Claude", teclas: "ctrl_l+ctrl_r", modo: "tocar" },
     { rotulo: "Esc", teclas: "esc", modo: "tocar" },
@@ -229,6 +236,7 @@
       if (b.modo === "segurar") { preso = true; acao(b.teclas, "apertar"); }
     });
     const fim = (cancelou) => {
+      if (el.dataset.arrastando === "1") return;
       if (!el.classList.contains("ativo")) return;
       el.classList.remove("ativo");
       if (b.modo === "segurar") {
@@ -251,6 +259,7 @@
   function criar(botao, ehExtra, indice) {
     const el = document.createElement("button");
     el.className = "b";
+    el.dataset.chave = ehExtra ? "e:" + botao.id : "d:" + botao.rotulo;
     el.innerHTML = esc(botao.rotulo) + "<small>" + esc(bonito(botao.teclas)) + "</small>";
     if (excluindo) {
       el.classList.add("excluir");
@@ -269,13 +278,21 @@
   }
 
   function desenhar() {
+    extras.forEach((b, i) => { if (!b.id) b.id = Date.now() + i; });
     const topo = $("#topo");
     topo.innerHTML = "";
+    const itens = [];
     PADRAO.forEach((b) => {
       if (ocultos.indexOf(b.rotulo) >= 0) return;
-      topo.appendChild(criar(b, false, -1));
+      itens.push({ b, extra: false, i: -1, chave: "d:" + b.rotulo });
     });
-    extras.forEach((b, i) => topo.appendChild(criar(b, true, i)));
+    extras.forEach((b, i) => itens.push({ b, extra: true, i, chave: "e:" + b.id }));
+    const ordem = ler("dita_ordem", []);
+    itens.sort((a, b) => {
+      const ia = ordem.indexOf(a.chave); const ib = ordem.indexOf(b.chave);
+      return (ia < 0 ? 9999 : ia) - (ib < 0 ? 9999 : ib);
+    });
+    itens.forEach((it) => topo.appendChild(criar(it.b, it.extra, it.i)));
   }
 
   // ----- segurar W11 -----
@@ -366,6 +383,7 @@
   let ultimoEnviado = "";
   function limparCampo() {
     $("#texto").value = "";
+    $("#texto").style.height = "";
     $("#texto").focus();
   }
   function enviarCampo() {
@@ -458,6 +476,98 @@
       e.preventDefault();
       if (!moveu && Date.now() - t0 < 300) cliqueMouse(1);
     }, { passive: false });
+  })();
+
+  // ----- mouse embutido entre os dois Segurar -----
+  (function () {
+    const area = $("#padInline");
+    let px = 0, py = 0, t0 = 0, moveu = false;
+    area.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      px = t.clientX; py = t.clientY; t0 = Date.now(); moveu = false;
+    }, { passive: false });
+    area.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      const dx = Math.round((t.clientX - px) * 1.6);
+      const dy = Math.round((t.clientY - py) * 1.6);
+      if (Math.abs(t.clientX - px) > 1 || Math.abs(t.clientY - py) > 1) moveu = true;
+      px = t.clientX; py = t.clientY;
+      if (dx !== 0 || dy !== 0) { try { NATIVO && NATIVO.mouseMover(dx, dy); } catch (x) {} }
+    }, { passive: false });
+    area.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      if (!moveu && Date.now() - t0 < 300) cliqueMouse(1);
+    }, { passive: false });
+  })();
+
+  // ----- campo cresce até 10 linhas -----
+  function ajustarAltura() {
+    const t = $("#texto");
+    t.style.height = "auto";
+    t.style.height = Math.min(t.scrollHeight, 216) + "px";
+  }
+  $("#texto").addEventListener("input", ajustarAltura);
+
+  // ----- arrastar atalhos do topo para reordenar -----
+  (function () {
+    const topo = $("#topo");
+    let alvo = null;
+    let timer = 0;
+    let arrastando = false;
+    let x0 = 0, y0 = 0;
+
+    function salvarOrdem() {
+      const chaves = [...topo.querySelectorAll(".b")].map((el) => el.dataset.chave).filter(Boolean);
+      gravar("dita_ordem", chaves);
+    }
+
+    topo.addEventListener("touchstart", (e) => {
+      if (excluindo) return;
+      const el = e.target.closest(".b");
+      if (!el) return;
+      alvo = el; arrastando = false;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      timer = setTimeout(() => {
+        if (!alvo) return;
+        arrastando = true;
+        alvo.classList.add("arrastando");
+        alvo.dataset.arrastando = "1";
+        vibrar(30);
+      }, 450);
+    }, { passive: true });
+
+    topo.addEventListener("touchmove", (e) => {
+      if (!alvo) return;
+      const x = e.touches[0].clientX, y = e.touches[0].clientY;
+      if (!arrastando) {
+        if (Math.abs(x - x0) > 10 || Math.abs(y - y0) > 10) { clearTimeout(timer); alvo = null; }
+        return;
+      }
+      e.preventDefault();
+      const sob = document.elementFromPoint(x, y);
+      const destino = sob && sob.closest ? sob.closest("#topo .b") : null;
+      if (destino && destino !== alvo) {
+        const r = destino.getBoundingClientRect();
+        const depois = x > r.left + r.width / 2;
+        destino.parentNode.insertBefore(alvo, depois ? destino.nextSibling : destino);
+        vibrar(10);
+      }
+    }, { passive: false });
+
+    const fim = () => {
+      clearTimeout(timer);
+      if (arrastando && alvo) {
+        alvo.classList.remove("arrastando");
+        delete alvo.dataset.arrastando;
+        salvarOrdem();
+      }
+      arrastando = false;
+      alvo = null;
+    };
+    topo.addEventListener("touchend", fim);
+    topo.addEventListener("touchcancel", fim);
   })();
 
   // ----- adicionar / excluir / restaurar -----
