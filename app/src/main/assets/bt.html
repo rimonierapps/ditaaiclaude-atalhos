@@ -32,6 +32,12 @@
   .b.ativo { transform: scale(.96); background: #2b3a50; }
   .b.erro { border-color: var(--vermelho); }
 
+  #digitarArea { display: flex; gap: 8px; align-items: stretch; }
+  #texto { flex: 1; min-height: 64px; max-height: 24vh; background: #0b0f15; color: var(--texto);
+           border: 1px solid #2b3648; border-radius: 10px; padding: 10px;
+           font: 16px/1.4 system-ui, sans-serif; resize: none; }
+  #texto:focus { border-color: var(--verde); outline: none; }
+  #digitar { width: 32%; font-size: 16px; background: #1c2c44; border-color: #2d4466; }
   #baixo { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; height: 38vh; min-height: 220px; }
   #enter { background: #1d3a2e; border-color: #2c5a45; font-size: 20px; }
   #ditado { display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
@@ -62,6 +68,11 @@
 
 <div id="topo"></div>
 
+<div id="digitarArea">
+  <textarea id="texto" placeholder="Digite ou dite aqui…" enterkeyhint="send"></textarea>
+  <button class="b" id="digitar">Digitar<small>no PC</small></button>
+</div>
+
 <div id="baixo">
   <button class="b" id="enter">⏎<small>Enter</small></button>
   <div id="ditado"></div>
@@ -76,7 +87,6 @@
     2. No PC: <b>Configurações → Bluetooth → Adicionar dispositivo → Bluetooth</b> e escolha este celular.<br>
     3. Confirme o código nos dois. Pronto: ele aparece na lista acima.</div>
   <button id="visivel" class="forte">📡 Deixar o celular visível</button>
-  <button id="wifi">🌐 Wi-Fi (servidor no PC, funciona no Linux)</button>
   <button id="fechar">Fechar</button>
 </div>
 
@@ -184,7 +194,13 @@
   }
   $("#btnConf").onclick = () => { montarLista(); $("#conf").classList.toggle("aberta"); };
   $("#fechar").onclick = () => $("#conf").classList.remove("aberta");
-  $("#wifi").onclick = () => { location.href = "file:///android_asset/index.html"; };
+  $("#digitar").onclick = () => {
+    const texto = $("#texto").value;
+    if (!texto) return;
+    try { if (NATIVO) NATIVO.digitar(texto); } catch (e) {}
+    $("#texto").value = "";
+    $("#texto").focus();
+  };
   $("#visivel").onclick = () => { try { NATIVO.ficarVisivel(); } catch (e) {} };
 
   if (!NATIVO) window.sefStatus("erro", "Esta tela só funciona dentro do app no celular.");

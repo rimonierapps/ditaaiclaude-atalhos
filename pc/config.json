@@ -1,0 +1,83 @@
+{
+  "porta": 8790,
+  "botoes": [
+    {
+      "id": "caps",
+      "rotulo": "Segurar para falar",
+      "teclas": "caps_lock",
+      "modo": "segurar",
+      "lugar": "principal",
+      "desligar_caps_depois": true
+    },
+    {
+      "id": "ditado_ini",
+      "rotulo": "Iniciar ditado",
+      "teclas": "cmd+h",
+      "modo": "tocar",
+      "lugar": "ditado"
+    },
+    {
+      "id": "ditado_fim",
+      "rotulo": "Parar ditado",
+      "teclas": "cmd+h",
+      "modo": "tocar",
+      "lugar": "ditado"
+    },
+    {
+      "id": "enter",
+      "rotulo": "Enter",
+      "teclas": "enter",
+      "modo": "tocar",
+      "lugar": "enter"
+    },
+    {
+      "id": "space",
+      "rotulo": "Espaço",
+      "teclas": "space",
+      "modo": "tocar",
+      "lugar": "topo"
+    },
+    {
+      "id": "abrir",
+      "rotulo": "Abrir Claude",
+      "teclas": "ctrl+alt+space",
+      "modo": "tocar",
+      "lugar": "topo"
+    },
+    {
+      "id": "voz_claude",
+      "rotulo": "Voz do Claude",
+      "teclas": "ctrl_l+ctrl_r",
+      "modo": "tocar",
+      "lugar": "topo"
+    },
+    {
+      "id": "esc",
+      "rotulo": "Esc",
+      "teclas": "esc",
+      "modo": "tocar",
+      "lugar": "topo"
+    },
+    {
+      "id": "apagar_palavra",
+      "rotulo": "Apagar palavra",
+      "teclas": "ctrl+backspace",
+      "modo": "tocar",
+      "lugar": "topo"
+    },
+    {
+      "id": "desfazer",
+      "rotulo": "Desfazer",
+      "teclas": "ctrl+z",
+      "modo": "tocar",
+      "lugar": "topo"
+    },
+    {
+      "id": "nova_linha",
+      "rotulo": "Nova linha",
+      "teclas": "shift+enter",
+      "modo": "tocar",
+      "lugar": "topo"
+    }
+  ]
+}

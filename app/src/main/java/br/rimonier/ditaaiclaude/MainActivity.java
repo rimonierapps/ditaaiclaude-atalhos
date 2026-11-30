@@ -54,6 +54,163 @@ public class MainActivity extends Activity {
             (byte) 0xC0
     };
 
+    // Caractere -> sequência de teclas no layout ABNT2 do PC (teclas mortas
+    // para acentos). Cada passo é modificadores+tecla em hexadecimal.
+    static final String[] TEXTO_ABNT2 = {
+                " ", "002C",
+                "!", "021E",
+                "#", "0220",
+                "$", "0221",
+                "%", "0222",
+                "&", "0224",
+                "'", "0035",
+                "(", "0226",
+                ")", "0227",
+                "*", "0225",
+                "+", "022E",
+                ",", "0036",
+                "-", "002D",
+                ".", "0037",
+                "/", "4014",
+                "0", "0027",
+                "1", "001E",
+                "2", "001F",
+                "3", "0020",
+                "4", "0021",
+                "5", "0022",
+                "6", "0023",
+                "7", "0024",
+                "8", "0025",
+                "9", "0026",
+                ":", "0238",
+                ";", "0038",
+                "<", "421D",
+                "=", "002E",
+                ">", "421B",
+                "?", "401A",
+                "@", "021F",
+                "A", "0204",
+                "B", "0205",
+                "C", "0206",
+                "D", "0207",
+                "E", "0208",
+                "F", "0209",
+                "G", "020A",
+                "H", "020B",
+                "I", "020C",
+                "J", "020D",
+                "K", "020E",
+                "L", "020F",
+                "M", "0210",
+                "N", "0211",
+                "O", "0212",
+                "P", "0213",
+                "Q", "0214",
+                "R", "0215",
+                "S", "0216",
+                "T", "0217",
+                "U", "0218",
+                "V", "0219",
+                "W", "021A",
+                "X", "021B",
+                "Y", "021C",
+                "Z", "021D",
+                "[", "4025",
+                "\\", "402D",
+                "]", "4026",
+                "^", "4234",
+                "_", "022D",
+                "`", "422F",
+                "a", "0004",
+                "b", "0005",
+                "c", "0006",
+                "d", "0007",
+                "e", "0008",
+                "f", "0009",
+                "g", "000A",
+                "h", "000B",
+                "i", "000C",
+                "j", "000D",
+                "k", "000E",
+                "l", "000F",
+                "m", "0010",
+                "n", "0011",
+                "o", "0012",
+                "p", "0013",
+                "q", "0014",
+                "r", "0015",
+                "s", "0016",
+                "t", "0017",
+                "u", "0018",
+                "v", "0019",
+                "w", "001A",
+                "x", "001B",
+                "y", "001C",
+                "z", "001D",
+                "{", "4024",
+                "|", "0264",
+                "}", "4027",
+                "~", "4034",
+                "á", "002F,0004",
+                "à", "022F,0004",
+                "â", "0234,0004",
+                "ã", "0034,0004",
+                "ä", "0223,0004",
+                "é", "002F,0008",
+                "è", "022F,0008",
+                "ê", "0234,0008",
+                "ë", "0223,0008",
+                "í", "002F,000C",
+                "ì", "022F,000C",
+                "î", "0234,000C",
+                "ï", "0223,000C",
+                "ó", "002F,0012",
+                "ò", "022F,0012",
+                "ô", "0234,0012",
+                "õ", "0034,0012",
+                "ö", "0223,0012",
+                "ú", "002F,0018",
+                "ù", "022F,0018",
+                "û", "0234,0018",
+                "ü", "0223,0018",
+                "ç", "0033",
+                "Á", "002F,0204",
+                "À", "022F,0204",
+                "Â", "0234,0204",
+                "Ã", "0034,0204",
+                "Ä", "0223,0204",
+                "É", "002F,0208",
+                "È", "022F,0208",
+                "Ê", "0234,0208",
+                "Ë", "0223,0208",
+                "Í", "002F,020C",
+                "Ì", "022F,020C",
+                "Î", "0234,020C",
+                "Ï", "0223,020C",
+                "Ó", "002F,0212",
+                "Ò", "022F,0212",
+                "Ô", "0234,0212",
+                "Õ", "0034,0212",
+                "Ö", "0223,0212",
+                "Ú", "002F,0218",
+                "Ù", "022F,0218",
+                "Û", "0234,0218",
+                "Ü", "0223,0218",
+                "Ç", "0233"
+    };
+    static final java.util.Map<String, int[][]> TEXTO = new java.util.HashMap<>();
+    static {
+        for (int i = 0; i + 1 < TEXTO_ABNT2.length; i += 2) {
+            String[] passos = TEXTO_ABNT2[i + 1].split(",");
+            int[][] seq = new int[passos.length][2];
+            for (int p = 0; p < passos.length; p++) {
+                seq[p][0] = Integer.parseInt(passos[p].substring(0, 2), 16);
+                seq[p][1] = Integer.parseInt(passos[p].substring(2, 4), 16);
+            }
+            TEXTO.put(TEXTO_ABNT2[i], seq);
+        }
+    }
+
     WebView web;
     SharedPreferences prefs;
     BluetoothAdapter adaptador;
@@ -283,6 +440,21 @@ public class MainActivity extends Activity {
         return new int[]{0, 0};
     }
 
+    /** Relatório cru de uma tecla com modificadores, sem mexer no estado global. */
+    boolean enviarRaw(int mods, int usage) {
+        BluetoothDevice d = pc;
+        BluetoothHidDevice h = hid;
+        if (d == null || h == null) return false;
+        byte[] r = new byte[8];
+        r[0] = (byte) mods;
+        if (usage != 0) r[2] = (byte) usage;
+        try {
+            return h.sendReport(d, 1, r);
+        } catch (SecurityException e) {
+            return false;
+        }
+    }
+
     boolean enviar() {
         BluetoothDevice d = pc;
         BluetoothHidDevice h = hid;
@@ -385,6 +557,32 @@ public class MainActivity extends Activity {
                 }
             });
             return true;
+        }
+
+        /** Digita no PC o texto digitado/ditado no celular (layout ABNT2). */
+        @JavascriptInterface
+        public void digitar(String texto) {
+            if (texto == null || texto.isEmpty()) return;
+            String t = texto.replace("\r", "").replace("\t", " ");
+            if (t.length() > 4000) t = t.substring(0, 4000);
+            final String conteudo = t;
+            fila.execute(() -> {
+                for (int i = 0; i < conteudo.length(); i++) {
+                    char c = conteudo.charAt(i);
+                    if (c == '\n') {
+                        enviarRaw(0, 0x28); pausa(30);
+                        enviarRaw(0, 0); pausa(30);
+                        continue;
+                    }
+                    int[][] seq = TEXTO.get(String.valueOf(c));
+                    if (seq == null) continue;
+                    for (int[] passo : seq) {
+                        enviarRaw(passo[0], passo[1]); pausa(22);
+                        enviarRaw(0, 0); pausa(22);
+                    }
+                }
+                status("ok", "Texto enviado (" + conteudo.length() + " caracteres)");
+            });
         }
 
         @JavascriptInterface

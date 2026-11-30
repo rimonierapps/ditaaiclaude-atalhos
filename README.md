@@ -7,6 +7,13 @@ Controle remoto de atalhos do Claude no PC, pelo celular Android, no mesmo Wi-Fi
 - **Enter** (esquerda): envia.
 - **No alto**: Abrir Claude (Ctrl + Alt + Espaço), Voz do Claude (Ctrl esq + Ctrl dir), Esc, Apagar palavra, Desfazer, Nova linha.
 
+
+## Campo de texto (v6)
+
+No meio da tela há um campo onde você digita ou usa o microfone do teclado do
+Android. Toque em **Digitar** e o texto é enviado ao PC por Bluetooth, como se
+tivesse sido digitado — inclusive acentos, que seguem o layout ABNT2 do PC.
+
 ## Como usar (v4: Bluetooth)
 
 O celular vira um **teclado Bluetooth** do PC. Não precisa instalar nada no computador.
