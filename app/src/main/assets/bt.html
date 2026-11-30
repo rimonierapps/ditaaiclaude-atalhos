@@ -42,7 +42,8 @@
   .b.excluir::after { content: "×"; position: absolute; top: 2px; right: 7px; color: var(--vermelho);
     font-size: 18px; font-weight: 700; }
 
-  #meio { display: grid; grid-template-columns: 1fr 0.75fr 1fr; gap: 8px; height: 24vh; min-height: 150px; }
+  #meio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 26vh; min-height: 160px; }
+  #segDir { display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
   #padInline { display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 2px; background: #0b0f15; border: 1px dashed var(--borda); border-radius: 18px;
     color: var(--fraco); font-size: 20px; touch-action: none; }
@@ -85,16 +86,26 @@
   .linha { display: flex; gap: 8px; }
   .linha button { flex: 1; text-align: center; }
   .dica { font-size: 12px; color: var(--fraco); line-height: 1.45; }
-  #padArea { height: 38vh; min-height: 160px; background: #0b0f15; border: 1px dashed var(--borda);
+  #pad { position: fixed; inset: 0; z-index: 30; background: #0b0f15; display: none;
+    flex-direction: column; padding: 10px; gap: 8px; }
+  #pad.aberta { display: flex; }
+  #padTopo { display: flex; align-items: center; justify-content: space-between;
+    color: var(--fraco); font-size: 14px; }
+  #padTopo button { background: none; border: 1px solid var(--borda); color: var(--texto);
+    border-radius: 10px; padding: 8px 14px; font-size: 14px; }
+  #padArea { flex: 1; background: #0b0f15; border: 1px dashed var(--borda);
     border-radius: 12px; display: flex; align-items: center; justify-content: center;
     color: var(--fraco); font-size: 13px; touch-action: none; }
+  #padBotoes { display: flex; gap: 8px; }
+  #padBotoes button { flex: 1; padding: 14px 8px; border-radius: 12px; border: 1px solid var(--borda);
+    background: var(--cartao); color: var(--texto); font-size: 15px; font-weight: 600; }
 </style>
 </head>
 <body>
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v21</span>
+  <span id="versao">v22</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -104,9 +115,11 @@
 <div id="topo"></div>
 
 <div id="meio">
-  <button class="b seg" id="segW11">🎙️ Segurar<small>(W11) · Caps Lock</small></button>
-  <div id="padInline">🖱<small>arraste aqui</small></div>
-  <button class="b seg" id="segLinux">🎙️ Segurar<small>(Linux) · solte envia · ← cancela</small></button>
+  <div id="padInline">🖱<small>arraste move · toque clica</small></div>
+  <div id="segDir">
+    <button class="b seg" id="segW11">🎙️ Segurar<small>(W11) · Caps Lock</small></button>
+    <button class="b seg" id="segLinux">🎙️ Segurar<small>(Linux) · solte envia · ← cancela</small></button>
+  </div>
 </div>
 
 <div id="rodape">
@@ -134,18 +147,18 @@
   <button id="fechar">Fechar</button>
 </div>
 
-<div id="pad" class="painel">
-  <h3>Mouse do PC</h3>
-  <div id="padArea">Arraste aqui para mover · toque para clicar</div>
-  <div class="linha">
-    <button id="padEsq">Clique esquerdo</button>
-    <button id="padDir">Clique direito</button>
+<div id="pad">
+  <div id="padTopo">
+    <span>Mouse do PC</span>
+    <button id="padFechar">Fechar</button>
   </div>
-  <div class="linha">
-    <button id="padRodaCima">Rolar ↑</button>
-    <button id="padRodaBaixo">Rolar ↓</button>
+  <div id="padArea">Arraste para mover · toque para clicar</div>
+  <div id="padBotoes">
+    <button id="padEsq">Clique esq.</button>
+    <button id="padDir">Clique dir.</button>
+    <button id="padRodaCima">↑</button>
+    <button id="padRodaBaixo">↓</button>
   </div>
-  <button id="padFechar">Fechar</button>
 </div>
 
 <div id="addConf" class="painel">
@@ -169,7 +182,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v21";
+  const VERSAO = "v22";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
