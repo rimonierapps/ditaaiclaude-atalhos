@@ -50,6 +50,7 @@
   #segLinux { background: linear-gradient(160deg, #e0524f, #b33330); border: none; color: #fff; }
   #segLinux small { color: #ffdcdb; }
   #segLinux.ativo { background: #ff2d2d; transform: scale(.97); }
+  #segLinux.cancelar { background: #4a4f57; transform: scale(.97); }
 
   #rodape { display: flex; flex-direction: column; gap: 8px; }
   #rodapeAcoes { display: flex; gap: 8px; align-items: stretch; }
@@ -85,7 +86,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v10</span>
+  <span id="versao">v11</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -96,7 +97,7 @@
 
 <div id="meio">
   <button class="b seg" id="segW11">🎙️ Segurar<small>Caps Lock (W11)</small></button>
-  <button class="b seg" id="segLinux">🎙️ Segurar<small>voz Linux · solte envia</small></button>
+  <button class="b seg" id="segLinux">🎙️ Segurar<small>solte envia · ← cancela</small></button>
 </div>
 
 <div id="rodape">
@@ -144,7 +145,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v10";
+  const VERSAO = "v11";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -271,25 +272,56 @@
     el.addEventListener("lostpointercapture", fim);
   })();
 
-  // ----- segurar Linux: ditado por voz -----
+  // ----- segurar Linux: ditado por voz (arrastar para a esquerda cancela) -----
   (function () {
     const el = $("#segLinux");
+    const LIMITE_CANCELAR = 70;
     let preso = false;
+    let cancelar = false;
+    let x0 = 0;
+
+    function visual() {
+      el.classList.toggle("cancelar", preso && cancelar);
+      if (preso) {
+        window.sefStatus(cancelar ? "erro" : "aviso",
+          cancelar ? "Solte para CANCELAR" : "Ouvindo… solte para enviar");
+      }
+    }
+
     el.addEventListener("contextmenu", (e) => e.preventDefault());
     el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      try { el.setPointerCapture(e.pointerId); } catch (x) {}
-      el.classList.add("ativo"); preso = true; vibrar(25);
+      if (preso) return;
+      preso = true; cancelar = false; x0 = e.clientX;
+      el.classList.add("ativo");
+      vibrar(25);
       try { NATIVO && NATIVO.falarIniciar(); } catch (x) {}
+      visual();
+
+      const mover = (ev) => {
+        if (!preso) return;
+        const cancelarAgora = (ev.clientX - x0) < -LIMITE_CANCELAR;
+        if (cancelarAgora !== cancelar) { cancelar = cancelarAgora; vibrar(cancelar ? 30 : 15); }
+        visual();
+      };
+      const soltar = () => {
+        document.removeEventListener("pointermove", mover);
+        document.removeEventListener("pointerup", soltar);
+        document.removeEventListener("pointercancel", soltar);
+        if (!preso) return;
+        preso = false;
+        el.classList.remove("ativo", "cancelar");
+        vibrar(cancelar ? 20 : 40);
+        try {
+          if (cancelar) { NATIVO && NATIVO.falarCancelar(); }
+          else { NATIVO && NATIVO.falarConfirmar(); }
+        } catch (x) {}
+        cancelar = false;
+      };
+      document.addEventListener("pointermove", mover);
+      document.addEventListener("pointerup", soltar);
+      document.addEventListener("pointercancel", soltar);
     });
-    const fim = () => {
-      if (!preso) return;
-      preso = false; el.classList.remove("ativo"); vibrar(40);
-      try { NATIVO && NATIVO.falarParar(); } catch (x) {}
-    };
-    el.addEventListener("pointerup", fim);
-    el.addEventListener("pointercancel", fim);
-    el.addEventListener("lostpointercapture", fim);
   })();
 
   // ----- rodapé -----

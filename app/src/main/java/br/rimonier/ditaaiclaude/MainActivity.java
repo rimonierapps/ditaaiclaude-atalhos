@@ -224,6 +224,7 @@ public class MainActivity extends Activity {
     // Ditado por voz (botão Segurar Linux)
     android.speech.SpeechRecognizer fala;
     volatile boolean ouvindo;
+    volatile boolean falaCancelada;
     final ExecutorService fila = Executors.newSingleThreadExecutor();
     final ExecutorService callbacks = Executors.newSingleThreadExecutor();
 
@@ -570,6 +571,7 @@ public class MainActivity extends Activity {
             i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
             i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            falaCancelada = false;
             ouvindo = true;
             status("aviso", "Ouvindo… solte para enviar.");
             try {
@@ -581,11 +583,12 @@ public class MainActivity extends Activity {
         });
     }
 
-    void pararFala() {
+    void pararFala(boolean confirmar) {
         ouvindo = false;
+        if (!confirmar) falaCancelada = true;
         ui.post(() -> {
             if (fala == null) return;
-            status("aviso", "Enviando o que foi falado…");
+            status("aviso", confirmar ? "Enviando o que foi falado…" : "Cancelando…");
             try { fala.stopListening(); } catch (Exception ignorado) { }
         });
     }
@@ -599,12 +602,18 @@ public class MainActivity extends Activity {
             return;
         }
         ouvindo = false;
+        if (falaCancelada) {
+            falaCancelada = false;
+            status("aviso", "Cancelado.");
+            return;
+        }
         if (texto.isEmpty()) {
             status("erro", "Não entendi. Segure e fale de novo.");
             return;
         }
         mostrarFala(texto);
-        digitarTexto(texto);
+        // digita todo o texto e SÓ DEPOIS pressiona Enter
+        enviarTexto(texto, true);
     }
 
     void mostrarFala(String texto) {
@@ -716,8 +725,13 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void falarParar() {
-            pararFala();
+        public void falarConfirmar() {
+            pararFala(true);
+        }
+
+        @JavascriptInterface
+        public void falarCancelar() {
+            pararFala(false);
         }
 
         @JavascriptInterface
