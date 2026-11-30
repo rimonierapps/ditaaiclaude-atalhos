@@ -61,7 +61,7 @@
   #rodape { display: flex; flex-direction: column; gap: 8px; }
   #rodapeAcoes { display: flex; gap: 8px; align-items: stretch; }
   #campoWrap { position: relative; flex: 1; display: flex; }
-  #texto { width: 100%; min-height: 56px; background: #0b0f15; color: var(--texto);
+  #texto { width: 100%; min-height: 74px; background: #0b0f15; color: var(--texto);
     border: 1px solid #2b3648; border-radius: 10px; padding: 9px 52px 9px 9px;
     font: 16px/1.35 system-ui, sans-serif; resize: none; }
   #enter { position: absolute; right: 8px; bottom: 8px; width: 38px; height: 38px;
@@ -105,7 +105,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v22</span>
+  <span id="versao">v23</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -182,7 +182,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v22";
+  const VERSAO = "v23";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -235,7 +235,12 @@
     if (tipo === "ok") $("#conf").classList.remove("aberta");
   };
   window.sefFala = function (texto) {
-    if (typeof texto === "string" && texto) $("#texto").value = texto;
+    if (typeof texto === "string" && texto) {
+      const campo = $("#texto");
+      campo.value = texto;
+      if (typeof ajustarAltura === "function") ajustarAltura();
+      campo.scrollTop = campo.scrollHeight;
+    }
   };
 
   function ligar(el, b) {
@@ -369,6 +374,7 @@
       x0 = e.touches[0].clientX;
       el.classList.add("ativo");
       vibrar(25);
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (x) {}
       try { NATIVO && NATIVO.falarIniciar(); } catch (x) {}
       visual();
     }, { passive: false });
@@ -397,7 +403,8 @@
   function limparCampo() {
     $("#texto").value = "";
     $("#texto").style.height = "";
-    $("#texto").focus();
+    ajustarAltura();
+    // não chama focus(): o teclado do Android cobriria a tela sem o usuário pedir
   }
   function enviarCampo() {
     const texto = $("#texto").value;
