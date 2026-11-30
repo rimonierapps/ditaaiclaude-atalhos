@@ -89,7 +89,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v18</span>
+  <span id="versao">v19</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -163,18 +163,18 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v18";
+  const VERSAO = "v19";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
     { rotulo: "Abrir Claude", teclas: "ctrl+alt+space", modo: "tocar" },
     { rotulo: "Voz do Claude", teclas: "ctrl_l+ctrl_r", modo: "tocar" },
     { rotulo: "Esc", teclas: "esc", modo: "tocar" },
+    { rotulo: "Ctrl+Enter", teclas: "ctrl+enter", modo: "tocar" },
     { rotulo: "Apagar palavra", teclas: "ctrl+backspace", modo: "tocar" },
     { rotulo: "Desfazer", teclas: "ctrl+z", modo: "tocar" },
     { rotulo: "Nova linha", teclas: "shift+enter", modo: "tocar" },
     { rotulo: "Tab", teclas: "tab", modo: "tocar" },
-    { rotulo: "Ctrl+Enter", teclas: "ctrl+enter", modo: "tocar" },
     { rotulo: "Iniciar ditado", teclas: "cmd+h", modo: "tocar" },
     { rotulo: "Parar ditado", teclas: "cmd+h", modo: "tocar" }
   ];
