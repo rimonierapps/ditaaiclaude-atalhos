@@ -94,7 +94,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v20</span>
+  <span id="versao">v21</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -104,9 +104,9 @@
 <div id="topo"></div>
 
 <div id="meio">
-  <button class="b seg" id="segW11">🎙️ Segurar (W11)<small>Caps Lock</small></button>
+  <button class="b seg" id="segW11">🎙️ Segurar<small>(W11) · Caps Lock</small></button>
   <div id="padInline">🖱<small>arraste aqui</small></div>
-  <button class="b seg" id="segLinux">🎙️ Segurar (Linux)<small>solte envia · ← cancela</small></button>
+  <button class="b seg" id="segLinux">🎙️ Segurar<small>(Linux) · solte envia · ← cancela</small></button>
 </div>
 
 <div id="rodape">
@@ -169,7 +169,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v20";
+  const VERSAO = "v21";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -457,48 +457,48 @@
 
   (function () {
     const area = $("#padArea");
-    let px = 0, py = 0, t0 = 0, moveu = false;
+    let px = 0, py = 0, x0 = 0, y0 = 0, moveu = false;
     area.addEventListener("touchstart", (e) => {
       e.preventDefault();
       const t = e.touches[0];
-      px = t.clientX; py = t.clientY; t0 = Date.now(); moveu = false;
+      px = t.clientX; py = t.clientY; x0 = t.clientX; y0 = t.clientY; moveu = false;
     }, { passive: false });
     area.addEventListener("touchmove", (e) => {
       e.preventDefault();
       const t = e.touches[0];
       const dx = Math.round((t.clientX - px) * 1.6);
       const dy = Math.round((t.clientY - py) * 1.6);
-      if (Math.abs(t.clientX - px) > 1 || Math.abs(t.clientY - py) > 1) moveu = true;
+      if (Math.abs(t.clientX - x0) > 8 || Math.abs(t.clientY - y0) > 8) moveu = true;
       px = t.clientX; py = t.clientY;
       if (dx !== 0 || dy !== 0) { try { NATIVO && NATIVO.mouseMover(dx, dy); } catch (x) {} }
     }, { passive: false });
     area.addEventListener("touchend", (e) => {
       e.preventDefault();
-      if (!moveu && Date.now() - t0 < 300) cliqueMouse(1);
+      if (!moveu) cliqueMouse(1);
     }, { passive: false });
   })();
 
   // ----- mouse embutido entre os dois Segurar -----
   (function () {
     const area = $("#padInline");
-    let px = 0, py = 0, t0 = 0, moveu = false;
+    let px = 0, py = 0, x0 = 0, y0 = 0, moveu = false;
     area.addEventListener("touchstart", (e) => {
       e.preventDefault();
       const t = e.touches[0];
-      px = t.clientX; py = t.clientY; t0 = Date.now(); moveu = false;
+      px = t.clientX; py = t.clientY; x0 = t.clientX; y0 = t.clientY; moveu = false;
     }, { passive: false });
     area.addEventListener("touchmove", (e) => {
       e.preventDefault();
       const t = e.touches[0];
       const dx = Math.round((t.clientX - px) * 1.6);
       const dy = Math.round((t.clientY - py) * 1.6);
-      if (Math.abs(t.clientX - px) > 1 || Math.abs(t.clientY - py) > 1) moveu = true;
+      if (Math.abs(t.clientX - x0) > 8 || Math.abs(t.clientY - y0) > 8) moveu = true;
       px = t.clientX; py = t.clientY;
       if (dx !== 0 || dy !== 0) { try { NATIVO && NATIVO.mouseMover(dx, dy); } catch (x) {} }
     }, { passive: false });
     area.addEventListener("touchend", (e) => {
       e.preventDefault();
-      if (!moveu && Date.now() - t0 < 300) cliqueMouse(1);
+      if (!moveu) cliqueMouse(1);
     }, { passive: false });
   })();
 
