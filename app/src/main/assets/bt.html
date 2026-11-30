@@ -43,7 +43,10 @@
     font-size: 18px; font-weight: 700; }
 
   #meio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 26vh; min-height: 160px; }
-  #segDir { display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
+  #segDir { display: grid; grid-template-rows: auto 1fr 1fr; gap: 8px; }
+  #respostas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .resp { min-height: 34px; padding: 4px 2px; border-radius: 10px; border: 1px solid var(--borda);
+    background: #1c2636; color: var(--texto); font-size: 13px; font-weight: 600; }
   #padInline { display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 2px; background: #0b0f15; border: 1px dashed var(--borda); border-radius: 18px;
     color: var(--fraco); font-size: 20px; touch-action: none; }
@@ -60,7 +63,7 @@
 
   #rodape { display: flex; flex-direction: column; gap: 8px; }
   #rodapeAcoes { display: flex; gap: 8px; align-items: stretch; }
-  #campoWrap { position: relative; flex: 1; display: flex; }
+  #campoWrap { position: relative; flex: none; width: 100%; display: flex; }
   #texto { width: 100%; min-height: 74px; background: #0b0f15; color: var(--texto);
     border: 1px solid #2b3648; border-radius: 10px; padding: 9px 52px 9px 9px;
     font: 16px/1.35 system-ui, sans-serif; resize: none; }
@@ -105,7 +108,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v23</span>
+  <span id="versao">v24</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -114,19 +117,30 @@
 
 <div id="topo"></div>
 
+<div id="campoWrap">
+  <textarea id="texto" placeholder="Digite ou dite aqui…" enterkeyhint="send"></textarea>
+  <button id="enter" title="Enter">⏎</button>
+</div>
+
 <div id="meio">
   <div id="padInline">🖱<small>arraste move · toque clica</small></div>
   <div id="segDir">
-    <button class="b seg" id="segW11">🎙️ Segurar<small>(W11) · Caps Lock</small></button>
-    <button class="b seg" id="segLinux">🎙️ Segurar<small>(Linux) · solte envia · ← cancela</small></button>
+    <div id="respostas">
+      <button class="resp" data-resp="Sim">Sim</button>
+      <button class="resp" data-resp="Não">Não</button>
+      <button class="resp" data-resp="Nenhum">Nenhum</button>
+      <button class="resp" data-resp="1">1</button>
+      <button class="resp" data-resp="2">2</button>
+      <button class="resp" data-resp="3">3</button>
+      <button class="resp" data-resp="4">4</button>
+      <button class="resp" data-resp="5">5</button>
+    </div>
+    <button class="b seg" id="segW11">🎙️ Push to Talk<small>(W11) · Caps Lock</small></button>
+    <button class="b seg" id="segLinux">🎙️ Push to Talk<small>(Linux) · solte envia · ← cancela</small></button>
   </div>
 </div>
 
 <div id="rodape">
-  <div id="campoWrap">
-    <textarea id="texto" placeholder="Digite ou dite aqui…" enterkeyhint="send"></textarea>
-    <button id="enter" title="Enter">⏎</button>
-  </div>
   <div id="rodapeAcoes">
     <button class="b mini" id="restaurar" title="Restaurar a última enviada">↺</button>
     <button class="b mini" id="limpar" title="Limpar tudo">✕</button>
@@ -182,7 +196,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v23";
+  const VERSAO = "v24";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -497,6 +511,33 @@
       if (!moveu) cliqueMouse(1);
     }, { passive: false });
   })();
+
+  // ----- botões de resposta (Sim/Não/Nenhum/1–5) -----
+  document.querySelectorAll("#respostas .resp").forEach((el) => {
+    el.addEventListener("click", () => {
+      vibrar(20);
+      try { NATIVO && NATIVO.enviar(el.dataset.resp); } catch (e) {}
+    });
+  });
+
+  // ----- Voltar do Android: fecha telas abertas -----
+  window.sefVoltar = function () {
+    const fechar = (id) => {
+      const el = document.getElementById(id);
+      if (el && el.classList.contains("aberta")) { el.classList.remove("aberta"); return true; }
+      return false;
+    };
+    return fechar("pad") || fechar("addConf") || fechar("conf");
+  };
+
+  // ----- teclado só abre na caixa: tocar fora fecha -----
+  document.addEventListener("touchstart", (e) => {
+    const alvo = e.target;
+    if (!alvo || !alvo.closest) return;
+    if (alvo.closest("#texto, #campoWrap")) return;
+    const ativo = document.activeElement;
+    if (ativo && ativo.id === "texto") ativo.blur();
+  }, true);
 
   // ----- mouse embutido entre os dois Segurar -----
   (function () {

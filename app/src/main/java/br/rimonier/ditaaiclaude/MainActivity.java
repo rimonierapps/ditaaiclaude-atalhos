@@ -601,9 +601,28 @@ public class MainActivity extends Activity {
         } catch (Exception ignorado) { }
     }
 
+    long ultimoVoltar;
+
     @Override
     public void onBackPressed() {
-        moveTaskToBack(true);
+        try {
+            web.evaluateJavascript("(window.sefVoltar ? window.sefVoltar() : false) === true", valor -> {
+                if (!"true".equals(valor)) sairComDoisToques();
+            });
+        } catch (Exception e) {
+            sairComDoisToques();
+        }
+    }
+
+    /** Primeiro Voltar avisa; segundo, em até 2 s, sai do app. */
+    void sairComDoisToques() {
+        long agora = System.currentTimeMillis();
+        if (agora - ultimoVoltar < 2000) {
+            moveTaskToBack(true);
+            return;
+        }
+        ultimoVoltar = agora;
+        status("aviso", "Toque em Voltar de novo para sair.");
     }
 
     // ------------------------------------------------------------ serviço
