@@ -120,7 +120,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v26</span>
+  <span id="versao">v27</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -212,7 +212,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v26";
+  const VERSAO = "v27";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -507,6 +507,67 @@
     try { NATIVO && NATIVO.mouseClique(botao, true); } catch (e) {}
     setTimeout(() => { try { NATIVO && NATIVO.mouseClique(botao, false); } catch (e) {} }, 40);
   }
+  // Pad compartilhado: 1 dedo move/clica, 2 dedos rolam, long-press troca a
+  // sensibilidade (1,0× / 1,6× / 2,4×).
+  function ligarPad(area) {
+    let px = 0, py = 0, x0 = 0, y0 = 0, moveu = false, rolando = false, pyRoda = 0, timerSens = 0;
+    const sensibilidade = () => ler("dita_sens", 1.6);
+    const cancelarTimer = () => { if (timerSens) { clearTimeout(timerSens); timerSens = 0; } };
+
+    area.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      if (e.touches.length >= 2) {
+        rolando = true; moveu = true;
+        pyRoda = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        cancelarTimer();
+        return;
+      }
+      rolando = false;
+      const t = e.touches[0];
+      px = t.clientX; py = t.clientY; x0 = t.clientX; y0 = t.clientY; moveu = false;
+      cancelarTimer();
+      timerSens = setTimeout(() => {
+        timerSens = 0;
+        const atual = sensibilidade();
+        const proxima = atual < 1.3 ? 1.6 : atual < 2 ? 2.4 : 1.0;
+        gravar("dita_sens", proxima);
+        window.sefStatus("aviso", "Sensibilidade do mouse: " + proxima.toFixed(1) + "x");
+        vibrar(30);
+      }, 700);
+    }, { passive: false });
+
+    area.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      if (e.touches.length >= 2) {
+        const meio = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const passo = Math.round((meio - pyRoda) / 12);
+        if (passo !== 0) { try { NATIVO && NATIVO.mouseRoda(-passo); } catch (x) {} }
+        pyRoda = meio;
+        return;
+      }
+      if (rolando) return;
+      const t = e.touches[0];
+      if (Math.abs(t.clientX - x0) > 8 || Math.abs(t.clientY - y0) > 8) { moveu = true; cancelarTimer(); }
+      const f = sensibilidade();
+      const dx = Math.round((t.clientX - px) * f);
+      const dy = Math.round((t.clientY - py) * f);
+      px = t.clientX; py = t.clientY;
+      if (dx !== 0 || dy !== 0) { try { NATIVO && NATIVO.mouseMover(dx, dy); } catch (x) {} }
+    }, { passive: false });
+
+    area.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      cancelarTimer();
+      if (rolando) { if (e.touches.length === 0) rolando = false; return; }
+      if (!moveu) cliqueMouse(1);
+    }, { passive: false });
+
+    area.addEventListener("touchcancel", () => { cancelarTimer(); rolando = false; });
+  }
+
+  ligarPad($("#padArea"));
+  ligarPad($("#padInline"));
+
   $("#btnMouse").onclick = () => { $("#pad").classList.toggle("aberta"); };
   $("#padFechar").onclick = () => $("#pad").classList.remove("aberta");
   $("#padEsq").onclick = () => cliqueMouse(1);
