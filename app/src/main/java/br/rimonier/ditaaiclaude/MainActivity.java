@@ -2116,6 +2116,16 @@ public class MainActivity extends Activity {
             iniciarFala();
         }
 
+        /** Modo toque: começa a ouvir; no segundo toque, para e envia. */
+        @JavascriptInterface
+        public void falarAlternar() {
+            if (segurando) {
+                pararFala(true);
+            } else {
+                iniciarFala();
+            }
+        }
+
         @JavascriptInterface
         public void falarConfirmar() {
             pararFala(true);

@@ -25,7 +25,7 @@
   #versao { font-size: 11px; color: var(--fraco); border: 1px solid var(--borda); border-radius: 8px;
     padding: 3px 6px; flex: none; }
   .hbtn { background: none; border: 1px solid var(--borda); color: var(--texto);
-    border-radius: 10px; padding: 5px 9px; font-size: 16px; flex: none; }
+    border-radius: 10px; padding: 5px 7px; font-size: 15px; flex: none; }
   .hbtn.on { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
 
   #topoWrap { position: relative; flex: 1; min-height: 0; display: flex; }
@@ -96,7 +96,8 @@
   #texto:focus { border-color: var(--verde); outline: none; }
   #digitar { flex: 1; font-size: 14px; background: #1c2c44; border-color: #2d4466; }
   #enviar { flex: 1; font-size: 14px; background: #1d3a2e; border-color: #2c5a45; }
-  .mini { width: 13%; min-height: 56px; font-size: 18px; }
+  .mini { width: 11%; min-height: 56px; font-size: 18px; }
+  .mini.ouvindo { background: #178a4c; border-color: #27b76b; }
 
   .painel { position: fixed; left: 0; right: 0; top: 0; background: #0b0f15; display: none;
     flex-direction: column; padding: 16px; gap: 10px; border-bottom: 1px solid var(--borda); z-index: 5;
@@ -134,7 +135,8 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v30</span>
+  <span id="versao">v31</span>
+  <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -174,6 +176,7 @@
     <button class="b mini" id="restaurar" title="Restaurar a última enviada">↺</button>
     <button class="b mini" id="limpar" title="Limpar tudo">✕</button>
     <button class="b mini" id="btnMouse" title="Mouse do PC">🖱</button>
+    <button class="b mini" id="btnFala" title="Push to Talk (toque)">🎙️</button>
     <button class="b" id="digitar">Digitar<small>no PC</small></button>
     <button class="b" id="enviar">Enviar<small>texto + Enter</small></button>
   </div>
@@ -227,7 +230,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v30";
+  const VERSAO = "v31";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -631,6 +634,10 @@
   $("#padDir").onclick = () => cliqueMouse(2);
   $("#padRodaCima").onclick = () => { try { NATIVO && NATIVO.mouseRoda(1); } catch (e) {} };
   $("#padRodaBaixo").onclick = () => { try { NATIVO && NATIVO.mouseRoda(-1); } catch (e) {} };
+  $("#btnFala").onclick = () => {
+    vibrar(20);
+    try { NATIVO && NATIVO.falarAlternar(); } catch (e) {}
+  };
 
   (function () {
     const area = $("#padArea");
@@ -664,6 +671,8 @@
         ? "Ouvindo"
         : "🖱<small>arraste move · toque clica</small>";
     }
+    const botao = $("#btnFala");
+    if (botao) botao.classList.toggle("ouvindo", !!ativo);
     const el = $("#segLinux");
     if (el) {
       el.classList.toggle("ouvindo", !!ativo);
