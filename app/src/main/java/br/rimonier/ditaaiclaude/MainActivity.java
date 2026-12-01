@@ -506,6 +506,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    android.os.PowerManager.WakeLock travaCpu;
+
+    /** Mantém a CPU acordada enquanto o texto é enviado, mesmo em segundo plano. */
+    void segurarCpu(boolean ligar) {
+        try {
+            if (travaCpu == null) {
+                android.os.PowerManager pm =
+                        (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                travaCpu = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ditaai:envio");
+                travaCpu.setReferenceCounted(false);
+            }
+            if (ligar) {
+                if (!travaCpu.isHeld()) travaCpu.acquire(300000);
+            } else if (travaCpu.isHeld()) {
+                travaCpu.release();
+            }
+        } catch (Exception ignorado) { }
+    }
+
     boolean enviarRaw(int mods, int usage) {
         BluetoothDevice d = pc;
         BluetoothHidDevice h = hid;
@@ -823,21 +842,26 @@ public class MainActivity extends Activity {
         String t = texto.replace("\r", "").replace("\t", " ");
         final String conteudo = t;
         fila.execute(() -> {
-            digitarAgora(conteudo);
-            if (comEnter) {
-                pausa(120); // deixa a última tecla (e teclas mortas) assentarem
-                enviarRaw(0, 0x28); pausa(30);
-                enviarRaw(0, 0); pausa(30);
+            segurarCpu(true);
+            try {
+                digitarAgora(conteudo);
+                if (comEnter) {
+                    pausa(120); // deixa a última tecla (e teclas mortas) assentarem
+                    enviarRaw(0, 0x28); pausa(30);
+                    enviarRaw(0, 0); pausa(30);
+                }
+                final String enviado = conteudo;
+                web.post(() -> {
+                    try {
+                        if (web != null) web.evaluateJavascript(
+                                "window.sefEnviado && window.sefEnviado(" + JSONObject.quote(enviado) + ")", null);
+                    } catch (Exception ignorado) { }
+                });
+                status("ok", (comEnter ? "Enviado" : "Texto digitado")
+                        + " (" + conteudo.length() + " caracteres)");
+            } finally {
+                segurarCpu(false);
             }
-            final String enviado = conteudo;
-            web.post(() -> {
-                try {
-                    if (web != null) web.evaluateJavascript(
-                            "window.sefEnviado && window.sefEnviado(" + JSONObject.quote(enviado) + ")", null);
-                } catch (Exception ignorado) { }
-            });
-            status("ok", (comEnter ? "Enviado" : "Texto digitado")
-                    + " (" + conteudo.length() + " caracteres)");
         });
     }
 

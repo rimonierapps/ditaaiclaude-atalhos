@@ -53,12 +53,12 @@
 
   #meio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: auto; }
   #segDir { display: grid; grid-template-rows: auto 1fr 1fr; gap: 8px; }
-  #respostas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #respostas { display: grid; grid-template-columns: 1fr; gap: 6px; }
   .grupo { display: grid; gap: 6px; }
   #grupoTexto { grid-template-columns: repeat(3, 1fr); }
   #grupoNum { grid-template-columns: repeat(5, 1fr); }
-  .resp { min-height: 34px; padding: 4px 2px; border-radius: 10px; border: 1px solid var(--borda);
-    background: #1c2636; color: var(--texto); font-size: 13px; font-weight: 600; }
+  .resp { min-height: 44px; padding: 8px 2px; border-radius: 12px; border: 1px solid var(--borda);
+    background: #1c2636; color: var(--texto); font-size: 16px; font-weight: 700; }
   #padInline { display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 2px; background: #0b0f15; border: 1px dashed var(--borda); border-radius: 18px;
     color: var(--fraco); font-size: 20px; touch-action: none; }
@@ -120,7 +120,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v25</span>
+  <span id="versao">v26</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -212,7 +212,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v25";
+  const VERSAO = "v26";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
