@@ -1369,6 +1369,7 @@ public class MainActivity extends Activity {
             if (estado == BluetoothAdapter.STATE_ON) {
                 status("aviso", "Bluetooth ligado; preparando o teclado…");
                 prepararFala();
+        iniciarVigiaTeclas();
         iniciarBluetooth();
             } else if (estado == BluetoothAdapter.STATE_OFF) {
                 status("erro", "Bluetooth desligado. Ligue para reconectar.");
@@ -1443,6 +1444,7 @@ public class MainActivity extends Activity {
             }
         }
         prepararFala();
+        iniciarVigiaTeclas();
         iniciarBluetooth();
     }
 
@@ -1460,6 +1462,7 @@ public class MainActivity extends Activity {
             }
         }
         prepararFala();
+        iniciarVigiaTeclas();
         iniciarBluetooth();
     }
 
@@ -1646,6 +1649,8 @@ public class MainActivity extends Activity {
 
     android.os.PowerManager.WakeLock travaCpu;
     int velocidadeDigitar = 22;
+    volatile boolean digitando = false;
+    volatile long ultimoReporte = 0;
 
     /** Mantém a CPU acordada enquanto o texto é enviado, mesmo em segundo plano. */
     void segurarCpu(boolean ligar) {
@@ -1665,6 +1670,7 @@ public class MainActivity extends Activity {
     }
 
     boolean enviarRaw(int mods, int usage) {
+        ultimoReporte = System.currentTimeMillis();
         BluetoothDevice d = pc;
         BluetoothHidDevice h = hid;
         if (d == null || h == null) return false;
@@ -2041,6 +2047,24 @@ public class MainActivity extends Activity {
     }
 
     /** Laço de digitação; roda na fila, nunca na thread da interface. */
+    /** Se a digitação engasgar, solta as teclas antes do PC começar a repetir. */
+    void iniciarVigiaTeclas() {
+        Thread vigia = new Thread(() -> {
+            while (true) {
+                try {
+                    Thread.sleep(100);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                if (digitando && System.currentTimeMillis() - ultimoReporte > 250) {
+                    try { enviarRaw(0, 0); } catch (Exception ignorado) { }
+                }
+            }
+        }, "vigia-teclas");
+        vigia.setDaemon(true);
+        vigia.start();
+    }
+
     /** Solta todas as teclas e confirma: em celular lento o release se perde. */
     boolean soltarGarantido() {
         for (int i = 0; i < 3; i++) {
@@ -2054,6 +2078,8 @@ public class MainActivity extends Activity {
     }
 
     void digitarAgora(String conteudo) {
+        digitando = true;
+        try {
         for (int i = 0; i < conteudo.length(); i++) {
             char c = conteudo.charAt(i);
             if (c == '\n') {
@@ -2064,12 +2090,16 @@ public class MainActivity extends Activity {
             int[][] seq = TEXTO.get(String.valueOf(c));
             if (seq == null) continue;
             for (int[] passo : seq) {
-                enviarRaw(passo[0], passo[1]); pausa(velocidadeDigitar);
+                enviarRaw(passo[0], passo[1]);
+                pausa(Math.max(12, velocidadeDigitar / 2)); // segura o suficiente
                 soltarGarantido();
                 pausa(velocidadeDigitar);
             }
         }
         soltarGarantido(); // fecha o texto sem tecla presa
+        } finally {
+            digitando = false;
+        }
     }
 
     class Ponte {
