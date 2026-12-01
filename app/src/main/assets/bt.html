@@ -142,7 +142,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v36</span>
+  <span id="versao">v37</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
@@ -199,7 +199,7 @@
   <h3>Velocidade da digitação</h3>
   <div id="velocidades"></div>
   <div class="linhaMs">
-    <input id="msVel" type="number" min="6" max="80" step="1" inputmode="numeric" placeholder="ms">
+    <input id="msVel" type="number" min="1" max="80" step="1" inputmode="numeric" placeholder="ms">
     <button id="salvarVel">Salvar ms</button>
   </div>
   <h3>Layout do teclado do PC</h3>
@@ -243,7 +243,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v36";
+  const VERSAO = "v37";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -589,11 +589,11 @@
     });
   }
 
-  const VELOCIDADES = [[10, "Rápida\n10 ms"], [22, "Normal\n22 ms"], [40, "Lenta\n40 ms"]];
+  const VELOCIDADES = [[6, "Rápida\n6 ms"], [22, "Normal\n22 ms"], [40, "Lenta\n40 ms"]];
   function desenharVelocidades() {
     const caixa = $("#velocidades");
     if (!caixa) return;
-    const atual = ler("dita_velocidade", 22);
+    const atual = ler("dita_velocidade", 6);
     caixa.innerHTML = "";
     VELOCIDADES.forEach(([ms, nome]) => {
       const b = document.createElement("button");
@@ -608,16 +608,16 @@
     });
   }
   desenharVelocidades();
-  try { if (NATIVO) NATIVO.setVelocidade(ler("dita_velocidade", 22)); } catch (e) {}
+  try { if (NATIVO) NATIVO.setVelocidade(ler("dita_velocidade", 6)); } catch (e) {}
   (function () {
     const campo = $("#msVel");
     const botao = $("#salvarVel");
     if (!campo || !botao) return;
-    campo.value = ler("dita_velocidade", 22);
+    campo.value = ler("dita_velocidade", 6);
     botao.onclick = () => {
       let ms = parseInt(campo.value, 10);
-      if (isNaN(ms)) ms = 22;
-      ms = Math.max(6, Math.min(80, ms));
+      if (isNaN(ms)) ms = 6;
+      ms = Math.max(1, Math.min(80, ms));
       campo.value = ms;
       gravar("dita_velocidade", ms);
       try { NATIVO && NATIVO.setVelocidade(ms); } catch (e) {}

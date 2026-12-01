@@ -1397,7 +1397,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(0xFF11161D);
         prefs = getSharedPreferences("bt", MODE_PRIVATE);
         trocarLayout(prefs.getString("layout", "br"));
-        velocidadeDigitar = prefs.getInt("velocidade", 22);
+        velocidadeDigitar = prefs.getInt("velocidade", 6);
         try {
             registerReceiver(btEstado, new android.content.IntentFilter(
                     BluetoothAdapter.ACTION_STATE_CHANGED));
@@ -1542,6 +1542,7 @@ public class MainActivity extends Activity {
             if (estado == BluetoothProfile.STATE_CONNECTED) {
                 pc = d;
                 tentativasReconexao = 0;
+                try { for (int i = 0; i < 4; i++) { enviarRaw(0, 0); pausa(40); } } catch (Exception ignorado) { }
                 prefs.edit().putString("pc", d.getAddress()).apply();
                 status("ok", "Conectado: " + nome(d));
             } else if (estado == BluetoothProfile.STATE_CONNECTING) {
@@ -1648,7 +1649,7 @@ public class MainActivity extends Activity {
     }
 
     android.os.PowerManager.WakeLock travaCpu;
-    int velocidadeDigitar = 22;
+    int velocidadeDigitar = 6;
     volatile boolean digitando = false;
     volatile long ultimoReporte = 0;
 
@@ -2084,12 +2085,12 @@ public class MainActivity extends Activity {
 
     /** Solta todas as teclas e confirma: em celular lento o release se perde. */
     boolean soltarGarantido() {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             if (enviarRaw(0, 0)) {
                 pausa(5);
                 return true;
             }
-            pausa(12);
+            pausa(45);
         }
         return false;
     }
@@ -2114,6 +2115,11 @@ public class MainActivity extends Activity {
             }
         }
         soltarGarantido(); // fecha o texto sem tecla presa
+        // rajada final: sobrevive a perda de pacote em link instável
+        for (int i = 0; i < 8; i++) {
+            try { enviarRaw(0, 0); } catch (Exception ignorado) { }
+            pausa(60);
+        }
         } finally {
             digitando = false;
         }
@@ -2159,7 +2165,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setVelocidade(int ms) {
-            velocidadeDigitar = Math.max(6, Math.min(80, ms));
+            velocidadeDigitar = Math.max(1, Math.min(80, ms));
             prefs.edit().putInt("velocidade", velocidadeDigitar).apply();
             status("ok", "Velocidade da digitação: " + velocidadeDigitar + " ms");
         }
