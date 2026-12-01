@@ -1826,6 +1826,10 @@ public class MainActivity extends Activity {
         i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
         i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        // tolerância maior: não finaliza no meio da frase por uma pausa curta
+        i.putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 1800L);
+        i.putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 2200L);
+        i.putExtra("android.speech.extras.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 4000L);
         return i;
     }
 
@@ -2049,7 +2053,8 @@ public class MainActivity extends Activity {
             if (seq == null) continue;
             for (int[] passo : seq) {
                 enviarRaw(passo[0], passo[1]); pausa(velocidadeDigitar);
-                enviarRaw(0, 0); pausa(velocidadeDigitar);
+                enviarRaw(0, 0); pausa(6);
+                enviarRaw(0, 0); pausa(velocidadeDigitar); // release duplo: F3 perde o primeiro
             }
         }
     }
