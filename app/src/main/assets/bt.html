@@ -142,7 +142,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v35</span>
+  <span id="versao">v36</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
@@ -243,7 +243,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v35";
+  const VERSAO = "v36";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -589,7 +589,7 @@
     });
   }
 
-  const VELOCIDADES = [[10, "Rápida"], [22, "Normal"], [40, "Lenta"]];
+  const VELOCIDADES = [[10, "Rápida\n10 ms"], [22, "Normal\n22 ms"], [40, "Lenta\n40 ms"]];
   function desenharVelocidades() {
     const caixa = $("#velocidades");
     if (!caixa) return;
@@ -597,7 +597,7 @@
     caixa.innerHTML = "";
     VELOCIDADES.forEach(([ms, nome]) => {
       const b = document.createElement("button");
-      b.textContent = nome;
+      b.innerHTML = nome.replace("\n", "<small style=\"display:block;font-size:11px\">") + (nome.indexOf("\n") >= 0 ? "</small>" : "");
       if (ms === atual) b.classList.add("atual");
       b.onclick = () => {
         gravar("dita_velocidade", ms);

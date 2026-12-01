@@ -1866,6 +1866,7 @@ public class MainActivity extends Activity {
             }
             acumulado = "";
             ultimoParcial = "";
+            ultimaFinalMs = System.currentTimeMillis();
             jaEnviado = false;
             falaCancelada = false;
             segurando = true;
@@ -1936,6 +1937,13 @@ public class MainActivity extends Activity {
         ultimoParcial = "";
     }
 
+    long ultimaFinalMs = 0;
+
+    static String maiuscula(String t) {
+        if (t == null || t.isEmpty()) return "";
+        return Character.toUpperCase(t.charAt(0)) + t.substring(1);
+    }
+
     void resultadoFala(Bundle dados, boolean fim) {
         java.util.ArrayList<String> lista = dados.getStringArrayList(
                 android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
@@ -1953,7 +1961,16 @@ public class MainActivity extends Activity {
         }
         ultimoParcial = "";
         if (!texto.isEmpty()) {
-            acumulado = acumulado.isEmpty() ? texto : acumulado + " " + texto;
+            String limpo = texto.trim();
+            long agora = System.currentTimeMillis();
+            if (acumulado.isEmpty()) {
+                acumulado = maiuscula(limpo);
+            } else {
+                long pausa = agora - ultimaFinalMs;
+                String sep = pausa > 1200 ? ". " : ", ";
+                acumulado += sep + (sep.equals(". ") ? maiuscula(limpo) : limpo);
+            }
+            ultimaFinalMs = agora;
             mostrarFala(acumulado);
         }
         if (segurando) {
