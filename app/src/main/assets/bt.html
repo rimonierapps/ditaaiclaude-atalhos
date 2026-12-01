@@ -28,23 +28,35 @@
     border-radius: 10px; padding: 5px 9px; font-size: 16px; flex: none; }
   .hbtn.on { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
 
-  #topo { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-    gap: 8px; align-content: start; flex: 1; overflow-y: auto; }
+  #topoWrap { position: relative; flex: 1; min-height: 0; display: flex; }
+  #topo { flex: 1; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory;
+    overflow-y: hidden; scrollbar-width: none; }
+  #topo::-webkit-scrollbar { display: none; }
+  .pagina { flex: 0 0 100%; scroll-snap-align: start; display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; align-content: start; }
+  #btnPagina { position: absolute; right: 4px; bottom: 4px; width: 34px; height: 34px;
+    border-radius: 50%; border: 1px solid var(--borda); background: #1c2636; color: var(--texto);
+    font-size: 18px; line-height: 1; z-index: 3; }
   .b { border: 1px solid var(--borda); background: var(--cartao); color: var(--texto);
-    border-radius: 14px; font-size: 15px; font-weight: 600; padding: 8px 6px;
+    border-radius: 14px; font-size: clamp(11px, 3.3vw, 15px); font-weight: 600; padding: 8px 6px;
+    overflow-wrap: anywhere; line-height: 1.1;
     min-height: 58px; touch-action: none; transition: transform .06s, background .06s;
     position: relative; }
   .b small { display: block; font-size: 10px; font-weight: 400; color: var(--fraco); margin-top: 3px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #topo .b { touch-action: pan-x; }
   .b.ativo { transform: scale(.96); background: #2b3a50; }
   .b.erro { border-color: var(--vermelho); }
   .b.excluir { border-color: var(--vermelho); }
   .b.excluir::after { content: "×"; position: absolute; top: 2px; right: 7px; color: var(--vermelho);
     font-size: 18px; font-weight: 700; }
 
-  #meio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 26vh; min-height: 160px; }
+  #meio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: auto; }
   #segDir { display: grid; grid-template-rows: auto 1fr 1fr; gap: 8px; }
-  #respostas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #respostas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grupo { display: grid; gap: 6px; }
+  #grupoTexto { grid-template-columns: repeat(3, 1fr); }
+  #grupoNum { grid-template-columns: repeat(5, 1fr); }
   .resp { min-height: 34px; padding: 4px 2px; border-radius: 10px; border: 1px solid var(--borda);
     background: #1c2636; color: var(--texto); font-size: 13px; font-weight: 600; }
   #padInline { display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -108,14 +120,14 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v24</span>
+  <span id="versao">v25</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
 
-<div id="topo"></div>
+<div id="topoWrap"><div id="topo"></div><button id="btnPagina" title="Nova página de atalhos">＋</button></div>
 
 <div id="campoWrap">
   <textarea id="texto" placeholder="Digite ou dite aqui…" enterkeyhint="send"></textarea>
@@ -126,14 +138,18 @@
   <div id="padInline">🖱<small>arraste move · toque clica</small></div>
   <div id="segDir">
     <div id="respostas">
-      <button class="resp" data-resp="Sim">Sim</button>
-      <button class="resp" data-resp="Não">Não</button>
-      <button class="resp" data-resp="Nenhum">Nenhum</button>
-      <button class="resp" data-resp="1">1</button>
-      <button class="resp" data-resp="2">2</button>
-      <button class="resp" data-resp="3">3</button>
-      <button class="resp" data-resp="4">4</button>
-      <button class="resp" data-resp="5">5</button>
+      <div class="grupo" id="grupoTexto">
+        <button class="resp" data-resp="Sim">Sim</button>
+        <button class="resp" data-resp="nao">Não</button>
+        <button class="resp" data-resp="Nenhum">Nenhum</button>
+      </div>
+      <div class="grupo" id="grupoNum">
+        <button class="resp" data-resp="1">1</button>
+        <button class="resp" data-resp="2">2</button>
+        <button class="resp" data-resp="3">3</button>
+        <button class="resp" data-resp="4">4</button>
+        <button class="resp" data-resp="5">5</button>
+      </div>
     </div>
     <button class="b seg" id="segW11">🎙️ Push to Talk<small>(W11) · Caps Lock</small></button>
     <button class="b seg" id="segLinux">🎙️ Push to Talk<small>(Linux) · solte envia · ← cancela</small></button>
@@ -196,7 +212,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v24";
+  const VERSAO = "v25";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -309,6 +325,7 @@
     return el;
   }
 
+  const POR_PAGINA = 8;
   function desenhar() {
     extras.forEach((b, i) => { if (!b.id) b.id = Date.now() + i; });
     const topo = $("#topo");
@@ -324,7 +341,15 @@
       const ia = ordem.indexOf(a.chave); const ib = ordem.indexOf(b.chave);
       return (ia < 0 ? 9999 : ia) - (ib < 0 ? 9999 : ib);
     });
-    itens.forEach((it) => topo.appendChild(criar(it.b, it.extra, it.i)));
+    const extrasPaginas = ler("dita_paginas", 0);
+    const total = Math.max(1, Math.ceil(itens.length / POR_PAGINA) + extrasPaginas);
+    for (let p = 0; p < total; p++) {
+      const pagina = document.createElement("div");
+      pagina.className = "pagina";
+      itens.slice(p * POR_PAGINA, (p + 1) * POR_PAGINA)
+        .forEach((it) => pagina.appendChild(criar(it.b, it.extra, it.i)));
+      topo.appendChild(pagina);
+    }
   }
 
   // ----- segurar W11 -----
@@ -661,6 +686,12 @@
     window.sefStatus("ok", "Atalhos restaurados.");
   };
 
+  $("#btnPagina").onclick = () => {
+    gravar("dita_paginas", ler("dita_paginas", 0) + 1);
+    desenhar();
+    const topo = $("#topo");
+    topo.scrollLeft = topo.scrollWidth;
+  };
   $("#versao").textContent = VERSAO;
   desenhar();
   if (!NATIVO) window.sefStatus("erro", "Esta tela só funciona dentro do app no celular.");

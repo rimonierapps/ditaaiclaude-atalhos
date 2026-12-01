@@ -825,6 +825,7 @@ public class MainActivity extends Activity {
         fila.execute(() -> {
             digitarAgora(conteudo);
             if (comEnter) {
+                pausa(120); // deixa a última tecla (e teclas mortas) assentarem
                 enviarRaw(0, 0x28); pausa(30);
                 enviarRaw(0, 0); pausa(30);
             }
