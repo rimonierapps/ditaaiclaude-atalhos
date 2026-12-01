@@ -56,13 +56,21 @@
   #respostas { display: grid; grid-template-columns: 1fr; gap: 6px; }
   .grupo { display: grid; gap: 6px; }
   #grupoTexto { grid-template-columns: repeat(3, 1fr); }
-  #grupoNum { grid-template-columns: repeat(5, 1fr); }
-  .resp { min-height: 44px; padding: 8px 2px; border-radius: 12px; border: 1px solid var(--borda);
-    background: #1c2636; color: var(--texto); font-size: 16px; font-weight: 700; }
+  #grupoNum { grid-template-columns: repeat(4, 1fr); }
+  .resp { min-height: 50px; padding: 10px 2px; border-radius: 12px; border: 1px solid var(--borda);
+    background: #1c2636; color: var(--texto); font-size: 18px; font-weight: 700; }
   #padInline { display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 2px; background: #0b0f15; border: 1px dashed var(--borda); border-radius: 18px;
     color: var(--fraco); font-size: 20px; touch-action: none; }
   #padInline small { font-size: 10px; }
+  #segLinux.ouvindo { background: linear-gradient(160deg, #27b76a, #178a4c); }
+  #padInline.ouvindo { background: #178a4c; border-color: #27b76b; color: #eafff2;
+    font-size: 18px; font-weight: 700; }
+  #padInline.alerta { background: #2a2314; border-color: var(--amarelo); color: #ffe6a8;
+    font-size: 13px; font-weight: 600; padding: 6px; text-align: center; line-height: 1.25;
+    animation: piscaPad .5s ease-in-out 10 alternate; }
+  @keyframes piscaPad { from { opacity: 1 } to { opacity: .4 } }
+  #padInline.ouvindo small { color: #d6ffe6; }
   .arrastando { opacity: .55; outline: 2px dashed var(--azul); }
   .seg { border-radius: 18px; font-size: 17px; }
   #segW11 { background: linear-gradient(160deg, var(--laranja2), var(--laranja)); border: none; color: #fff; }
@@ -71,7 +79,6 @@
   #segLinux { background: linear-gradient(160deg, #e0524f, #b33330); border: none; color: #fff; }
   #segLinux small { color: #ffdcdb; }
   #segLinux.ativo { background: #ff2d2d; transform: scale(.97); }
-  #segLinux.ouvindo { background: linear-gradient(160deg, #27b76a, #178a4c); }
   #pico { font-size: 11px; font-weight: 700; }
   #pico.pico { background: #4a1a1a; border-color: #e0524f; color: #ffb3b0; }
   #pico.fora { background: #143a26; border-color: #2c5a45; color: #9fe0b8; }
@@ -124,7 +131,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v28</span>
+  <span id="versao">v29</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -152,7 +159,6 @@
         <button class="resp" data-resp="2">2</button>
         <button class="resp" data-resp="3">3</button>
         <button class="resp" data-resp="4">4</button>
-        <button class="resp" data-resp="5">5</button>
       </div>
     </div>
     <button class="b seg" id="segW11">🎙️ Push to Talk<small>(W11) · Caps Lock</small></button>
@@ -216,7 +222,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v28";
+  const VERSAO = "v29";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -263,10 +269,27 @@
   $("#status").onclick = reconectarAgora;
   $("#luz").onclick = reconectarAgora;
 
+  let timerAviso = 0;
+  function avisarNoPad(texto) {
+    const pad = $("#padInline");
+    if (!pad || pad.classList.contains("ouvindo")) return;
+    pad.classList.add("alerta");
+    pad.textContent = texto;
+    if (timerAviso) clearTimeout(timerAviso);
+    timerAviso = setTimeout(() => {
+      timerAviso = 0;
+      pad.classList.remove("alerta");
+      if (!pad.classList.contains("ouvindo")) {
+        pad.innerHTML = "🖱<small>arraste move · toque clica</small>";
+      }
+    }, 5000);
+  }
+
   window.sefStatus = function (tipo, texto) {
     $("#status").textContent = texto;
     $("#luz").className = tipo === "ok" ? "ok" : tipo === "erro" ? "erro" : "";
     if (tipo === "ok") $("#conf").classList.remove("aberta");
+    if (tipo === "aviso" || tipo === "erro") avisarNoPad(texto);
   };
   window.sefFala = function (texto) {
     if (typeof texto === "string" && texto) {
@@ -604,11 +627,19 @@
 
   // ----- estado "ouvindo" no botão de voz -----
   window.sefOuvindo = function (ativo) {
+    const pad = $("#padInline");
+    if (pad) {
+      pad.classList.toggle("ouvindo", !!ativo);
+      pad.innerHTML = ativo
+        ? "Ouvindo"
+        : "🖱<small>arraste move · toque clica</small>";
+    }
     const el = $("#segLinux");
-    if (!el) return;
-    el.classList.toggle("ouvindo", !!ativo);
-    const small = el.querySelector("small");
-    if (small) small.textContent = ativo ? "Ouvindo… solte envia · ← cancela" : "(Linux) · solte envia · ← cancela";
+    if (el) {
+      el.classList.toggle("ouvindo", !!ativo);
+      const small = el.querySelector("small");
+      if (small) small.textContent = ativo ? "Ouvindo… solte envia · ← cancela" : "(Linux) · solte envia · ← cancela";
+    }
   };
 
   // ----- horário de pico da API do DeepSeek -----
