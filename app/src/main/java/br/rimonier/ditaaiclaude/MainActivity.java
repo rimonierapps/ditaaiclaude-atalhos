@@ -2041,22 +2041,35 @@ public class MainActivity extends Activity {
     }
 
     /** Laço de digitação; roda na fila, nunca na thread da interface. */
+    /** Solta todas as teclas e confirma: em celular lento o release se perde. */
+    boolean soltarGarantido() {
+        for (int i = 0; i < 3; i++) {
+            if (enviarRaw(0, 0)) {
+                pausa(5);
+                return true;
+            }
+            pausa(12);
+        }
+        return false;
+    }
+
     void digitarAgora(String conteudo) {
         for (int i = 0; i < conteudo.length(); i++) {
             char c = conteudo.charAt(i);
             if (c == '\n') {
                 enviarRaw(0, 0x28); pausa(30);
-                enviarRaw(0, 0); pausa(30);
+                soltarGarantido(); pausa(30);
                 continue;
             }
             int[][] seq = TEXTO.get(String.valueOf(c));
             if (seq == null) continue;
             for (int[] passo : seq) {
                 enviarRaw(passo[0], passo[1]); pausa(velocidadeDigitar);
-                enviarRaw(0, 0); pausa(6);
-                enviarRaw(0, 0); pausa(velocidadeDigitar); // release duplo: F3 perde o primeiro
+                soltarGarantido();
+                pausa(velocidadeDigitar);
             }
         }
+        soltarGarantido(); // fecha o texto sem tecla presa
     }
 
     class Ponte {
@@ -2160,11 +2173,23 @@ public class MainActivity extends Activity {
             JSONArray a = new JSONArray();
             try {
                 if (adaptador != null) {
-                    for (BluetoothDevice d : adaptador.getBondedDevices()) {
+                    String ultimo = prefs.getString("pc", "");
+                    java.util.List<BluetoothDevice> ds =
+                            new java.util.ArrayList<>(adaptador.getBondedDevices());
+                    ds.sort((x, y) -> nome(x).compareToIgnoreCase(nome(y)));
+                    for (int i = 0; i < ds.size(); i++) {
+                        if (ds.get(i).getAddress().equals(ultimo)) {
+                            BluetoothDevice d = ds.remove(i);
+                            ds.add(0, d);
+                            break;
+                        }
+                    }
+                    for (BluetoothDevice d : ds) {
                         JSONObject o = new JSONObject();
                         o.put("nome", nome(d));
                         o.put("end", d.getAddress());
                         o.put("atual", pc != null && pc.equals(d));
+                        o.put("ultimo", d.getAddress().equals(ultimo));
                         a.put(o);
                     }
                 }

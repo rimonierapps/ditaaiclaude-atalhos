@@ -117,6 +117,10 @@
   #layouts button { padding: 9px 4px; font-size: 13px; text-align: center; }
   #layouts button.atual { border-color: var(--verde); color: #9fe0b8; }
   #velocidades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .linhaMs { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 6px; }
+  .linhaMs input { padding: 9px; border-radius: 8px; border: 1px solid var(--borda);
+    background: #0f151e; color: var(--texto); font-size: 15px; }
+  .linhaMs button { padding: 9px 12px; border-radius: 8px; }
   #velocidades button { padding: 9px 4px; font-size: 13px; }
   #velocidades button.atual { border-color: var(--verde); color: #9fe0b8; }
   #pad { position: fixed; inset: 0; z-index: 30; background: #0b0f15; display: none;
@@ -138,7 +142,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v33</span>
+  <span id="versao">v34</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
@@ -194,6 +198,10 @@
     3. Confirme o código nos dois. O PC aparece acima.</div>
   <h3>Velocidade da digitação</h3>
   <div id="velocidades"></div>
+  <div class="linhaMs">
+    <input id="msVel" type="number" min="6" max="80" step="1" inputmode="numeric" placeholder="ms">
+    <button id="salvarVel">Salvar ms</button>
+  </div>
   <h3>Layout do teclado do PC</h3>
   <div id="layouts"></div>
   <button id="visivel" class="forte">📡 Deixar o celular visível</button>
@@ -235,7 +243,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v33";
+  const VERSAO = "v34";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -520,6 +528,17 @@
   });
 
   // ----- painel de conexão -----
+  function botaoAparelho(lista, d) {
+    const b = document.createElement("button");
+    b.style.width = "100%";
+    b.style.marginBottom = "6px";
+    if (d.atual) b.className = "atual";
+    const marca = d.atual ? "✅ " : (d.ultimo ? "⭐ " : "💻 ");
+    b.textContent = marca + d.nome + (d.ultimo ? "  (último)" : "");
+    b.onclick = () => { try { NATIVO.conectar(d.end); } catch (e) {} };
+    lista.appendChild(b);
+  }
+
   function montarLista() {
     const lista = $("#lista");
     lista.innerHTML = "";
@@ -529,15 +548,23 @@
       lista.innerHTML = '<div class="dica">Nenhum aparelho pareado ainda. Siga os passos abaixo.</div>';
       return;
     }
-    itens.forEach((d) => {
-      const b = document.createElement("button");
-      b.style.width = "100%";
-      b.style.marginBottom = "6px";
-      if (d.atual) b.className = "atual";
-      b.textContent = (d.atual ? "✅ " : "💻 ") + d.nome;
-      b.onclick = () => { NATIVO.conectar(d.end); };
-      lista.appendChild(b);
-    });
+    const visiveis = itens.slice(0, 5);
+    const resto = itens.slice(5);
+    visiveis.forEach((d) => botaoAparelho(lista, d));
+    if (resto.length) {
+      const det = document.createElement("details");
+      det.style.marginBottom = "8px";
+      const sum = document.createElement("summary");
+      sum.textContent = "Ver todos (" + resto.length + " mais)";
+      sum.style.cursor = "pointer";
+      sum.style.padding = "6px 0";
+      det.appendChild(sum);
+      const caixa = document.createElement("div");
+      caixa.style.marginTop = "6px";
+      resto.forEach((d) => botaoAparelho(caixa, d));
+      det.appendChild(caixa);
+      lista.appendChild(det);
+    }
   }
   const LAYOUTS = [
     ["br", "ABNT2"], ["br_thinkpad", "ABNT2 ThinkPad"], ["br_nativo", "ABNT2 Nativo"],
@@ -556,32 +583,12 @@
       b.onclick = () => {
         gravar("dita_layout", id);
         try { NATIVO && NATIVO.setLayout(id); } catch (e) {}
-        const VELOCIDADES = [[10, "Rápida"], [22, "Normal"], [40, "Lenta"]];
-  function desenharVelocidades() {
-    const caixa = $("#velocidades");
-    if (!caixa) return;
-    const atual = ler("dita_velocidade", 22);
-    caixa.innerHTML = "";
-    VELOCIDADES.forEach(([ms, nome]) => {
-      const b = document.createElement("button");
-      b.textContent = nome;
-      if (ms === atual) b.classList.add("atual");
-      b.onclick = () => {
-        gravar("dita_velocidade", ms);
-        try { NATIVO && NATIVO.setVelocidade(ms); } catch (e) {}
-        desenharVelocidades();
+        desenharLayouts();
       };
       caixa.appendChild(b);
     });
   }
-  desenharVelocidades();
-  try { if (NATIVO) NATIVO.setVelocidade(ler("dita_velocidade", 22)); } catch (e) {}
 
-  desenharLayouts();
-      };
-      caixa.appendChild(b);
-    });
-  }
   const VELOCIDADES = [[10, "Rápida"], [22, "Normal"], [40, "Lenta"]];
   function desenharVelocidades() {
     const caixa = $("#velocidades");
@@ -602,6 +609,21 @@
   }
   desenharVelocidades();
   try { if (NATIVO) NATIVO.setVelocidade(ler("dita_velocidade", 22)); } catch (e) {}
+  (function () {
+    const campo = $("#msVel");
+    const botao = $("#salvarVel");
+    if (!campo || !botao) return;
+    campo.value = ler("dita_velocidade", 22);
+    botao.onclick = () => {
+      let ms = parseInt(campo.value, 10);
+      if (isNaN(ms)) ms = 22;
+      ms = Math.max(6, Math.min(80, ms));
+      campo.value = ms;
+      gravar("dita_velocidade", ms);
+      try { NATIVO && NATIVO.setVelocidade(ms); } catch (e) {}
+      desenharVelocidades();
+    };
+  })();
 
   desenharLayouts();
   try { if (NATIVO) NATIVO.setLayout(ler("dita_layout", "br")); } catch (e) {}
