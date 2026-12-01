@@ -827,7 +827,10 @@ public class MainActivity extends Activity {
     class Ouvinte implements android.speech.RecognitionListener {
         public void onReadyForSpeech(Bundle b) {
             status("aviso", "Ouvindo… solte para enviar.");
-            vibrar(30);
+            try {
+                Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (v != null) v.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE));
+            } catch (Exception ignorado) { }
             try {
                 web.post(() -> {
                     if (web != null) web.evaluateJavascript(
