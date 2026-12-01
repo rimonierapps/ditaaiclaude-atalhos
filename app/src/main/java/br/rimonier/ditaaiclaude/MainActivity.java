@@ -237,7 +237,8 @@ public class MainActivity extends Activity {
             int estado = i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1);
             if (estado == BluetoothAdapter.STATE_ON) {
                 status("aviso", "Bluetooth ligado; preparando o teclado…");
-                iniciarBluetooth();
+                prepararFala();
+        iniciarBluetooth();
             } else if (estado == BluetoothAdapter.STATE_OFF) {
                 status("erro", "Bluetooth desligado. Ligue para reconectar.");
             }
@@ -297,6 +298,7 @@ public class MainActivity extends Activity {
             List<String> pedir = new ArrayList<>();
             pedir.add(Manifest.permission.BLUETOOTH_CONNECT);
             pedir.add(Manifest.permission.BLUETOOTH_ADVERTISE);
+            pedir.add(Manifest.permission.RECORD_AUDIO);
             if (Build.VERSION.SDK_INT >= 33) pedir.add(Manifest.permission.POST_NOTIFICATIONS);
             for (String p : pedir) {
                 if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) faltam.add(p);
@@ -307,6 +309,7 @@ public class MainActivity extends Activity {
                 return;
             }
         }
+        prepararFala();
         iniciarBluetooth();
     }
 
@@ -323,6 +326,7 @@ public class MainActivity extends Activity {
                 return;
             }
         }
+        prepararFala();
         iniciarBluetooth();
     }
 
@@ -686,6 +690,16 @@ public class MainActivity extends Activity {
         return i;
     }
 
+    /** Cria o reconhecedor cedo, para a primeira fala não pagar o custo. */
+    void prepararFala() {
+        try {
+            if (fala == null && android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
+                fala = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+                fala.setRecognitionListener(new Ouvinte());
+            }
+        } catch (Exception ignorado) { }
+    }
+
     void iniciarFala() {
         ui.post(() -> {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -734,6 +748,12 @@ public class MainActivity extends Activity {
     void pararFala(boolean confirmar) {
         segurando = false;
         ouvindo = false;
+        try {
+            web.post(() -> {
+                if (web != null) web.evaluateJavascript(
+                        "window.sefOuvindo && window.sefOuvindo(false)", null);
+            });
+        } catch (Exception ignorado) { }
         if (!confirmar) {
             falaCancelada = true;
             jaEnviado = true;
@@ -805,7 +825,16 @@ public class MainActivity extends Activity {
     }
 
     class Ouvinte implements android.speech.RecognitionListener {
-        public void onReadyForSpeech(Bundle b) { }
+        public void onReadyForSpeech(Bundle b) {
+            status("aviso", "Ouvindo… solte para enviar.");
+            vibrar(30);
+            try {
+                web.post(() -> {
+                    if (web != null) web.evaluateJavascript(
+                            "window.sefOuvindo && window.sefOuvindo(true)", null);
+                });
+            } catch (Exception ignorado) { }
+        }
         public void onBeginningOfSpeech() { }
         public void onRmsChanged(float f) { }
         public void onBufferReceived(byte[] b) { }

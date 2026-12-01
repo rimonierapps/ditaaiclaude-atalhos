@@ -71,6 +71,10 @@
   #segLinux { background: linear-gradient(160deg, #e0524f, #b33330); border: none; color: #fff; }
   #segLinux small { color: #ffdcdb; }
   #segLinux.ativo { background: #ff2d2d; transform: scale(.97); }
+  #segLinux.ouvindo { background: linear-gradient(160deg, #27b76a, #178a4c); }
+  #pico { font-size: 11px; font-weight: 700; }
+  #pico.pico { background: #4a1a1a; border-color: #e0524f; color: #ffb3b0; }
+  #pico.fora { background: #143a26; border-color: #2c5a45; color: #9fe0b8; }
   #segLinux.cancelar { background: #4a4f57; transform: scale(.97); }
 
   #rodape { display: flex; flex-direction: column; gap: 8px; }
@@ -120,7 +124,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v27</span>
+  <span id="versao">v28</span>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
@@ -212,7 +216,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v27";
+  const VERSAO = "v28";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -597,6 +601,46 @@
       if (!moveu) cliqueMouse(1);
     }, { passive: false });
   })();
+
+  // ----- estado "ouvindo" no botão de voz -----
+  window.sefOuvindo = function (ativo) {
+    const el = $("#segLinux");
+    if (!el) return;
+    el.classList.toggle("ouvindo", !!ativo);
+    const small = el.querySelector("small");
+    if (small) small.textContent = ativo ? "Ouvindo… solte envia · ← cancela" : "(Linux) · solte envia · ← cancela";
+  };
+
+  // ----- horário de pico da API do DeepSeek -----
+  const FERIADOS_2026 = [
+    ["2026-01-01", "2026-01-03"], ["2026-02-15", "2026-02-23"],
+    ["2026-04-04", "2026-04-06"], ["2026-05-01", "2026-05-05"],
+    ["2026-06-19", "2026-06-21"], ["2026-09-25", "2026-09-27"],
+    ["2026-10-01", "2026-10-07"],
+  ];
+  function feriadoHoje() {
+    const iso = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" });
+    return FERIADOS_2026.some(([a, b]) => iso >= a && iso <= b);
+  }
+  function emPico() {
+    const d = new Date();
+    const dia = d.getUTCDay();
+    if (dia === 0 || dia === 6) return false;
+    if (feriadoHoje()) return false;
+    const h = d.getUTCHours() + d.getUTCMinutes() / 60;
+    return (h >= 1 && h < 4) || (h >= 6 && h < 10);
+  }
+  function atualizarPico() {
+    const b = $("#pico");
+    if (!b) return;
+    const pico = emPico();
+    b.classList.toggle("pico", pico);
+    b.classList.toggle("fora", !pico);
+    b.textContent = pico ? "Pico" : "Fora";
+    b.title = pico ? "Horário de pico (fora de pico custa metade)" : "Fora de pico (metade do preço)";
+  }
+  setInterval(atualizarPico, 60000);
+  atualizarPico();
 
   // ----- botões de resposta (Sim/Não/Nenhum/1–5) -----
   document.querySelectorAll("#respostas .resp").forEach((el) => {
