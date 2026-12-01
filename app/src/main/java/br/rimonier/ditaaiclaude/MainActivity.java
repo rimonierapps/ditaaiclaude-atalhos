@@ -1396,6 +1396,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(0xFF11161D);
         prefs = getSharedPreferences("bt", MODE_PRIVATE);
         trocarLayout(prefs.getString("layout", "br"));
+        velocidadeDigitar = prefs.getInt("velocidade", 22);
         try {
             registerReceiver(btEstado, new android.content.IntentFilter(
                     BluetoothAdapter.ACTION_STATE_CHANGED));
@@ -1609,6 +1610,7 @@ public class MainActivity extends Activity {
             case "left": return new int[]{0, 0x50};
             case "down": return new int[]{0, 0x51};
             case "up": return new int[]{0, 0x52};
+            case "comma": case ",": return new int[]{0, 0x36};
         }
         if (n.length() == 1) {
             char c = n.charAt(0);
@@ -1643,6 +1645,7 @@ public class MainActivity extends Activity {
     }
 
     android.os.PowerManager.WakeLock travaCpu;
+    int velocidadeDigitar = 22;
 
     /** Mantém a CPU acordada enquanto o texto é enviado, mesmo em segundo plano. */
     void segurarCpu(boolean ligar) {
@@ -1741,6 +1744,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        // sair do app cancela o ditado em andamento (não envia texto parcial)
+        if (segurando || ouvindo) {
+            try { pararFala(false); } catch (Exception ignorado) { }
+        }
         soltarTudo(); // nunca deixa tecla presa
     }
 
@@ -2041,8 +2048,8 @@ public class MainActivity extends Activity {
             int[][] seq = TEXTO.get(String.valueOf(c));
             if (seq == null) continue;
             for (int[] passo : seq) {
-                enviarRaw(passo[0], passo[1]); pausa(22);
-                enviarRaw(0, 0); pausa(22);
+                enviarRaw(passo[0], passo[1]); pausa(velocidadeDigitar);
+                enviarRaw(0, 0); pausa(velocidadeDigitar);
             }
         }
     }
@@ -2083,6 +2090,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setLayout(String nome) {
             trocarLayout(nome);
+        }
+
+        @JavascriptInterface
+        public void setVelocidade(int ms) {
+            velocidadeDigitar = Math.max(6, Math.min(80, ms));
+            prefs.edit().putInt("velocidade", velocidadeDigitar).apply();
+            status("ok", "Velocidade da digitação: " + velocidadeDigitar + " ms");
         }
 
         @JavascriptInterface

@@ -116,6 +116,9 @@
   #layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   #layouts button { padding: 9px 4px; font-size: 13px; text-align: center; }
   #layouts button.atual { border-color: var(--verde); color: #9fe0b8; }
+  #velocidades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #velocidades button { padding: 9px 4px; font-size: 13px; }
+  #velocidades button.atual { border-color: var(--verde); color: #9fe0b8; }
   #pad { position: fixed; inset: 0; z-index: 30; background: #0b0f15; display: none;
     flex-direction: column; padding: 10px; gap: 8px; }
   #pad.aberta { display: flex; }
@@ -135,7 +138,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v31</span>
+  <span id="versao">v32</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
@@ -189,6 +192,8 @@
   <div class="dica">1. Abra o app e deixe esta tela na frente.<br>
     2. Toque em 📡 e pareie pelo PC em até 3 minutos.<br>
     3. Confirme o código nos dois. O PC aparece acima.</div>
+  <h3>Velocidade da digitação</h3>
+  <div id="velocidades"></div>
   <h3>Layout do teclado do PC</h3>
   <div id="layouts"></div>
   <button id="visivel" class="forte">📡 Deixar o celular visível</button>
@@ -230,11 +235,11 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v31";
+  const VERSAO = "v32";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
-    { rotulo: "Nova conversa (DSH)", teclas: "ctrl+alt+n", modo: "tocar" },
+    { rotulo: "Nova conversa (DSH)", teclas: "ctrl+shift+comma", modo: "tocar" },
     { rotulo: "Abrir Claude", teclas: "ctrl+alt+space", modo: "tocar" },
     { rotulo: "Voz do Claude", teclas: "ctrl_l+ctrl_r", modo: "tocar" },
     { rotulo: "Esc", teclas: "esc", modo: "tocar" },
@@ -261,7 +266,8 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
   function bonito(t) {
     const m = { cmd: "Win", ctrl: "Ctrl", ctrl_l: "Ctrl esq", ctrl_r: "Ctrl dir", alt: "Alt",
-      shift: "Shift", space: "Espaço", enter: "Enter", esc: "Esc", backspace: "⌫", caps_lock: "Caps" };
+      shift: "Shift", space: "Espaço", enter: "Enter", esc: "Esc", backspace: "⌫", caps_lock: "Caps",
+      comma: "," };
     return t.split("+").map((p) => m[p] || p.toUpperCase()).join(" + ");
   }
   function vibrar(ms) { try { NATIVO && NATIVO.vibrar(ms); } catch (e) {} }
@@ -550,11 +556,53 @@
       b.onclick = () => {
         gravar("dita_layout", id);
         try { NATIVO && NATIVO.setLayout(id); } catch (e) {}
-        desenharLayouts();
+        const VELOCIDADES = [[10, "Rápida"], [22, "Normal"], [40, "Lenta"]];
+  function desenharVelocidades() {
+    const caixa = $("#velocidades");
+    if (!caixa) return;
+    const atual = ler("dita_velocidade", 22);
+    caixa.innerHTML = "";
+    VELOCIDADES.forEach(([ms, nome]) => {
+      const b = document.createElement("button");
+      b.textContent = nome;
+      if (ms === atual) b.classList.add("atual");
+      b.onclick = () => {
+        gravar("dita_velocidade", ms);
+        try { NATIVO && NATIVO.setVelocidade(ms); } catch (e) {}
+        desenharVelocidades();
       };
       caixa.appendChild(b);
     });
   }
+  desenharVelocidades();
+  try { if (NATIVO) NATIVO.setVelocidade(ler("dita_velocidade", 22)); } catch (e) {}
+
+  desenharLayouts();
+      };
+      caixa.appendChild(b);
+    });
+  }
+  const VELOCIDADES = [[10, "Rápida"], [22, "Normal"], [40, "Lenta"]];
+  function desenharVelocidades() {
+    const caixa = $("#velocidades");
+    if (!caixa) return;
+    const atual = ler("dita_velocidade", 22);
+    caixa.innerHTML = "";
+    VELOCIDADES.forEach(([ms, nome]) => {
+      const b = document.createElement("button");
+      b.textContent = nome;
+      if (ms === atual) b.classList.add("atual");
+      b.onclick = () => {
+        gravar("dita_velocidade", ms);
+        try { NATIVO && NATIVO.setVelocidade(ms); } catch (e) {}
+        desenharVelocidades();
+      };
+      caixa.appendChild(b);
+    });
+  }
+  desenharVelocidades();
+  try { if (NATIVO) NATIVO.setVelocidade(ler("dita_velocidade", 22)); } catch (e) {}
+
   desenharLayouts();
   try { if (NATIVO) NATIVO.setLayout(ler("dita_layout", "br")); } catch (e) {}
 
@@ -706,8 +754,8 @@
     const pico = emPico();
     b.classList.toggle("pico", pico);
     b.classList.toggle("fora", !pico);
-    b.textContent = pico ? "Pico" : "Fora";
-    b.title = pico ? "Horário de pico (fora de pico custa metade)" : "Fora de pico (metade do preço)";
+    b.textContent = pico ? "Peak" : "Off-peak";
+    b.title = pico ? "Peak: horário de pico (off-peak custa metade)" : "Off-peak: metade do preço";
   }
   setInterval(atualizarPico, 60000);
   atualizarPico();
