@@ -2116,6 +2116,38 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Assina o Hermes: roda no Konsole, fecha o terminal e força o Chrome na frente. */
+    void assinarHermesJava(String url) {
+        if (pc == null) { status("erro", "Sem conexão com o PC."); return; }
+        fila.execute(() -> {
+            segurarCpu(true);
+            try {
+                enviarRaw(0x08, 0); pausa(120); enviarRaw(0, 0); pausa(600);
+                digitarAgora("konsole"); pausa(400);
+                enviarRaw(0, 0x28); pausa(80); enviarRaw(0, 0);
+                pausa(2600);
+                digitarAgora("hermes webapp"); pausa(200);
+                enviarRaw(0, 0x28); pausa(80); enviarRaw(0, 0);
+                pausa(3500);
+                // fecha o Konsole
+                enviarRaw(0x04, 0x3D); pausa(80); enviarRaw(0x04, 0); pausa(60); enviarRaw(0, 0);
+                pausa(700);
+                // Chrome na frente, já na URL do Hermes
+                enviarRaw(0x08, 0); pausa(120); enviarRaw(0, 0); pausa(600);
+                digitarAgora("chrome"); pausa(400);
+                enviarRaw(0, 0x28); pausa(80); enviarRaw(0, 0);
+                pausa(1500);
+                enviarRaw(0x01, 0x0F); pausa(60); enviarRaw(0x01, 0); pausa(40); enviarRaw(0, 0);
+                pausa(250);
+                digitarAgora(url); pausa(250);
+                enviarRaw(0, 0x28); pausa(80); enviarRaw(0, 0);
+                soltarGarantido();
+            } finally {
+                segurarCpu(false);
+            }
+        });
+    }
+
     /** Abre uma URL no Chrome: Super, "chrome", Enter, Ctrl+L, digita, Enter. */
     void abrirUrlNoPc(String url) { abrirUrlNoPc(url, 0); }
 
@@ -2323,6 +2355,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void rodarTerminal(String comando) {
             rodarNoTerminal(comando);
+        }
+
+        @JavascriptInterface
+        public void assinarHermes(String url) {
+            assinarHermesJava(url);
         }
 
         @JavascriptInterface
