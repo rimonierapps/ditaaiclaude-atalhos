@@ -144,7 +144,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v38</span>
+  <span id="versao">v39</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
@@ -262,7 +262,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v38";
+  const VERSAO = "v39";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -702,8 +702,8 @@
 
   const IAS_PADRAO = [
     { nome: "DeepSeek Harness", url: "http://127.0.0.1:3080/" },
-    { nome: "Claude", url: "https://claude.ai/chat/788bba2a-fc2b-4ef6-8548-3b0f3fb9ed88" },
-    { nome: "ChatGPT", url: "https://chatgpt.com/c/6b0f4fe0-bbb8-83e9-956f-9f518d91f6a0" },
+    { nome: "Claude", url: "https://claude.ai/chat/" },
+    { nome: "ChatGPT", url: "https://chatgpt.com/" },
     { nome: "Hermes", url: "http://127.0.0.1:9120/" },
   ];
   function lerIas() {
