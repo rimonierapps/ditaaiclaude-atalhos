@@ -1834,9 +1834,9 @@ public class MainActivity extends Activity {
         i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         // tolerância maior: não finaliza no meio da frase por uma pausa curta
-        i.putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 1800L);
-        i.putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 2200L);
-        i.putExtra("android.speech.extras.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 4000L);
+        i.putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 2500L);
+        i.putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 3000L);
+        i.putExtra("android.speech.extras.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 6000L);
         return i;
     }
 
@@ -1967,15 +1967,26 @@ public class MainActivity extends Activity {
             if (acumulado.isEmpty()) {
                 acumulado = maiuscula(limpo);
             } else {
-                long pausa = agora - ultimaFinalMs;
-                String sep = pausa > 1200 ? ". " : ", ";
-                acumulado += sep + (sep.equals(". ") ? maiuscula(limpo) : limpo);
+                // evita repetir o fim que o motor já tinha mandado
+                String a = acumulado.trim();
+                String b = limpo;
+                for (int k = Math.min(a.length(), b.length()); k > 3; k--) {
+                    if (a.regionMatches(true, a.length() - k, b, 0, k)) {
+                        b = b.substring(k).trim();
+                        break;
+                    }
+                }
+                if (!b.isEmpty()) {
+                    long pausa = agora - ultimaFinalMs;
+                    String sep = pausa > 1500 ? ". " : ", ";
+                    acumulado += sep + (sep.equals(". ") ? maiuscula(b) : b);
+                }
             }
             ultimaFinalMs = agora;
             mostrarFala(acumulado);
         }
         if (segurando) {
-            continuarOuvindo();
+            ui.postDelayed(this::continuarOuvindo, 200);
             return;
         }
         enviarAcumulado();
