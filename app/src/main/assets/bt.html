@@ -144,7 +144,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v40</span>
+  <span id="versao">v41</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
@@ -262,7 +262,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v40";
+  const VERSAO = "v41";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -704,7 +704,7 @@
     { nome: "DeepSeek Harness", url: "http://127.0.0.1:3080/", dsh: true },
     { nome: "Claude", url: "https://claude.ai/new" },
     { nome: "ChatGPT", url: "https://chatgpt.com/", novo: true },
-    { nome: "Hermes", url: "http://127.0.0.1:9120/" },
+    { nome: "Hermes (assinar)", comando: "hermes webapp" },
   ];
   function lerIas() {
     const salvo = ler("dita_ias", null);
@@ -716,11 +716,12 @@
     caixa.innerHTML = "";
     lerIas().forEach((item) => {
       const b = document.createElement("button");
-      b.innerHTML = "🤖 " + item.nome + (item.url ? "<small>" + item.url + "</small>" : "<small>abrir pelo launcher</small>");
+      b.innerHTML = "🤖 " + item.nome + (item.url ? "<small>" + item.url + "</small>" : (item.comando ? "<small>terminal: " + item.comando + "</small>" : "<small>abrir pelo launcher</small>"));
       b.style.cssText = "width:100%;margin-bottom:8px;padding:14px;border-radius:12px;text-align:left";
       b.onclick = () => {
         try {
-          if (item.url && item.dsh) NATIVO.abrirUrlNovoDsH(item.url);
+          if (item.comando) NATIVO.rodarTerminal(item.comando);
+          else if (item.url && item.dsh) NATIVO.abrirUrlNovoDsH(item.url);
           else if (item.url && item.novo) NATIVO.abrirUrlNovoChat(item.url);
           else if (item.url) NATIVO.abrirUrl(item.url);
           else NATIVO.abrirApp(item.nome.toLowerCase());

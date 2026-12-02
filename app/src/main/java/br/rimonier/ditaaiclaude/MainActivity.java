@@ -2097,6 +2097,25 @@ public class MainActivity extends Activity {
         salvarFila(itens);
     }
 
+    /** Abre o Konsole e roda um comando (ex.: "hermes webapp"). */
+    void rodarNoTerminal(String comando) {
+        if (pc == null) { status("erro", "Sem conexão com o PC."); return; }
+        fila.execute(() -> {
+            segurarCpu(true);
+            try {
+                enviarRaw(0x08, 0); pausa(120); enviarRaw(0, 0); pausa(600);
+                digitarAgora("konsole"); pausa(400);
+                enviarRaw(0, 0x28); pausa(80); enviarRaw(0, 0);
+                pausa(2500); // terminal abrir
+                digitarAgora(comando); pausa(200);
+                enviarRaw(0, 0x28); pausa(80); enviarRaw(0, 0);
+                soltarGarantido();
+            } finally {
+                segurarCpu(false);
+            }
+        });
+    }
+
     /** Abre uma URL no Chrome: Super, "chrome", Enter, Ctrl+L, digita, Enter. */
     void abrirUrlNoPc(String url) { abrirUrlNoPc(url, 0); }
 
@@ -2299,6 +2318,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void abrirUrlNovoChat(String url) {
             abrirUrlNoPc(url, true);
+        }
+
+        @JavascriptInterface
+        public void rodarTerminal(String comando) {
+            rodarNoTerminal(comando);
         }
 
         @JavascriptInterface
