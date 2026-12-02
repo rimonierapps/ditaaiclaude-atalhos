@@ -2119,6 +2119,9 @@ public class MainActivity extends Activity {
         } else if ("min".equals(acao)) {
             mods = 0x08;
             uso = win ? 0x51 : 0x4E; // Win+Down / Meta+PageDown
+        } else if ("restaurar".equals(acao)) {
+            mods = 0x08;
+            uso = 0x07; // Meta+D / Win+D: área de trabalho (restaura no 2º toque)
         } else {
             mods = 0x04;
             uso = 0x3D; // Alt+F4 nos dois

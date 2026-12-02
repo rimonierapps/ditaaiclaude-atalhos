@@ -38,6 +38,8 @@
   #barraApps { display: flex; gap: 8px; flex: none; }
   #barraJanela { display: flex; gap: 8px; flex: none; justify-content: flex-end; }
   #barraJanela .b { width: 60px; min-height: 40px; font-size: 16px; }
+  #padJanela { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0; }
+  #padJanela .b { min-height: 44px; font-size: 16px; }
   #barraApps .b { flex: 1; min-height: 52px; font-size: 14px; }
   #topoWrap { position: relative; flex: 1; min-height: 0; display: flex; }
   #topo { flex: 1; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory;
@@ -153,7 +155,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v49</span>
+  <span id="versao">v50</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
@@ -170,6 +172,7 @@
   <button class="b" id="janMax" title="Maximizar a janela ativa">▢</button>
   <button class="b" id="janMin" title="Minimizar a janela ativa">—</button>
   <button class="b" id="janFechar" title="Fechar a janela ativa">✕</button>
+  <button class="b" id="janRestaurar" title="Restaurar janelas">▣</button>
 </div>
 
 <div id="topoWrap"><div id="topo"></div></div>
@@ -244,6 +247,12 @@
     <span>Mouse do PC</span>
     <button id="padFechar">Fechar</button>
   </div>
+  <div id="padJanela">
+    <button class="b" id="padMax" title="Maximizar">▢</button>
+    <button class="b" id="padMin" title="Minimizar">—</button>
+    <button class="b" id="padFechar" title="Fechar">✕</button>
+    <button class="b" id="padRestaurar" title="Restaurar janelas">▣</button>
+  </div>
   <div id="padArea">Arraste para mover · toque para clicar</div>
   <div id="padBotoes">
     <button id="padEsq">Clique esq.</button>
@@ -286,7 +295,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v49";
+  const VERSAO = "v50";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -812,6 +821,11 @@
   $("#janMax").onclick = () => { try { NATIVO && NATIVO.janela("max"); } catch (e) {} };
   $("#janMin").onclick = () => { try { NATIVO && NATIVO.janela("min"); } catch (e) {} };
   $("#janFechar").onclick = () => { try { NATIVO && NATIVO.janela("fechar"); } catch (e) {} };
+  $("#janRestaurar").onclick = () => { try { NATIVO && NATIVO.janela("restaurar"); } catch (e) {} };
+  $("#padMax").onclick = () => { try { NATIVO && NATIVO.janela("max"); } catch (e) {} };
+  $("#padMin").onclick = () => { try { NATIVO && NATIVO.janela("min"); } catch (e) {} };
+  $("#padFechar").onclick = () => { try { NATIVO && NATIVO.janela("fechar"); } catch (e) {} };
+  $("#padRestaurar").onclick = () => { try { NATIVO && NATIVO.janela("restaurar"); } catch (e) {} };
   $("#confPagina").onclick = () => {
     gravar("dita_paginas", ler("dita_paginas", 0) + 1);
     desenhar();
