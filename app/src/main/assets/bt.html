@@ -30,6 +30,10 @@
 
   #base { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
   body.limpo #topoWrap, body.limpo #respostas, body.limpo #segDir { display: none; }
+  body.limpo #base { flex: 1; min-height: 0; }
+  body.limpo #meio { flex: 1; min-height: 0; grid-template-columns: 1fr; }
+  body.limpo #padInline { min-height: 160px; }
+  body.limpo #campoWrap { flex: none; }
   #barraApps { display: flex; gap: 8px; flex: none; }
   #barraApps .b { flex: 1; min-height: 52px; font-size: 14px; }
   #topoWrap { position: relative; flex: 1; min-height: 0; display: flex; }
@@ -146,7 +150,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v44</span>
+  <span id="versao">v45</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnLimpo" title="Modo limpo">👁</button>
@@ -267,7 +271,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v44";
+  const VERSAO = "v45";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
