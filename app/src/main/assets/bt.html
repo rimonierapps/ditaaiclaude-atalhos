@@ -28,6 +28,8 @@
     border-radius: 10px; padding: 5px 7px; font-size: 15px; flex: none; }
   .hbtn.on { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
 
+  #barraApps { display: flex; gap: 8px; flex: none; }
+  #barraApps .b { flex: 1; min-height: 52px; font-size: 14px; }
   #topoWrap { position: relative; flex: 1; min-height: 0; display: flex; }
   #topo { flex: 1; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory;
     overflow-y: hidden; scrollbar-width: none; }
@@ -142,13 +144,18 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v37</span>
+  <span id="versao">v38</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
+
+<div id="barraApps">
+  <button class="b" id="btnFila">📥 Fila</button>
+  <button class="b" id="btnIas">🤖 IAs</button>
+</div>
 
 <div id="topoWrap"><div id="topo"></div><button id="btnPagina" title="Nova página de atalhos">＋</button></div>
 
@@ -222,6 +229,18 @@
   </div>
 </div>
 
+<div id="fila" class="painel">
+  <h3>Mensagens</h3>
+  <div id="listaFila"></div>
+  <button id="fecharFila" class="forte">Fechar</button>
+</div>
+
+<div id="ias" class="painel" style="overflow-y:auto">
+  <h3>Abrir no PC</h3>
+  <div id="listaIas"></div>
+  <button id="fecharIas" class="forte">Fechar</button>
+</div>
+
 <div id="addConf" class="painel">
   <h3>Novo atalho</h3>
   <input id="addNome" placeholder="Nome (ex.: Copiar)">
@@ -243,7 +262,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v37";
+  const VERSAO = "v38";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -628,6 +647,105 @@
   desenharLayouts();
   try { if (NATIVO) NATIVO.setLayout(ler("dita_layout", "br")); } catch (e) {}
 
+  // ----- fila de mensagens (offline) e IAs -----
+  function lerFila() {
+    let itens = [];
+    try { itens = JSON.parse(NATIVO ? NATIVO.filaJson() : "[]"); } catch (e) {}
+    return itens;
+  }
+  function atualizarBadgeFila() {
+    const pend = lerFila().filter((i) => !i.ok).length;
+    const b = $("#btnFila");
+    if (b) b.innerHTML = "📥 Fila" + (pend ? "<small>" + pend + " pendente" + (pend > 1 ? "s" : "") + "</small>" : "");
+  }
+  function desenharFila() {
+    const caixa = $("#listaFila");
+    if (!caixa) return;
+    const itens = lerFila();
+    caixa.innerHTML = "";
+    if (!itens.length) {
+      caixa.innerHTML = '<div class="dica">Nenhuma mensagem salva.</div>';
+      atualizarBadgeFila();
+      return;
+    }
+    const pendentes = itens.filter((i) => !i.ok);
+    const enviadas = itens.filter((i) => i.ok);
+    const bloco = (lista, enviada) => {
+      lista.forEach((it) => {
+        const d = document.createElement("div");
+        d.className = "itemFila";
+        d.style.cssText = "padding:8px;border-radius:8px;margin-bottom:6px;border:1px solid " +
+          (enviada ? "#2c5a45" : "#e0524f") + ";background:" + (enviada ? "#143a26" : "#3a1616");
+        const t = document.createElement("div");
+        t.textContent = it.t;
+        t.style.cssText = "font-size:13px;color:" + (enviada ? "#9fe0b8" : "#ffb3b0") + ";white-space:pre-wrap";
+        d.appendChild(t);
+        if (!enviada) {
+          const b = document.createElement("button");
+          b.textContent = "Enviar";
+          b.style.cssText = "margin-top:6px;padding:6px 10px;border-radius:8px";
+          b.onclick = () => {
+            try { NATIVO.enviarFila(it.i); } catch (e) {}
+            setTimeout(desenharFila, 400);
+          };
+          d.appendChild(b);
+        }
+        caixa.appendChild(d);
+      });
+    };
+    bloco(pendentes, false);
+    bloco(enviadas, true);
+    atualizarBadgeFila();
+  }
+  $("#btnFila").onclick = () => { desenharFila(); $("#fila").classList.add("aberta"); };
+  $("#fecharFila").onclick = () => $("#fila").classList.remove("aberta");
+
+  const IAS_PADRAO = [
+    { nome: "DeepSeek Harness", url: "http://127.0.0.1:3080/" },
+    { nome: "Claude", url: "https://claude.ai/chat/788bba2a-fc2b-4ef6-8548-3b0f3fb9ed88" },
+    { nome: "ChatGPT", url: "https://chatgpt.com/c/6b0f4fe0-bbb8-83e9-956f-9f518d91f6a0" },
+    { nome: "Hermes", url: "http://127.0.0.1:9120/" },
+  ];
+  function lerIas() {
+    const salvo = ler("dita_ias", null);
+    return Array.isArray(salvo) && salvo.length ? salvo : IAS_PADRAO;
+  }
+  function desenharIas() {
+    const caixa = $("#listaIas");
+    if (!caixa) return;
+    caixa.innerHTML = "";
+    lerIas().forEach((item) => {
+      const b = document.createElement("button");
+      b.innerHTML = "🤖 " + item.nome + (item.url ? "<small>" + item.url + "</small>" : "<small>abrir pelo launcher</small>");
+      b.style.cssText = "width:100%;margin-bottom:8px;padding:14px;border-radius:12px;text-align:left";
+      b.onclick = () => {
+        try {
+          if (item.url) NATIVO.abrirUrl(item.url);
+          else NATIVO.abrirApp(item.nome.toLowerCase());
+        } catch (e) {}
+        $("#ias").classList.remove("aberta");
+      };
+      caixa.appendChild(b);
+    });
+    const mais = document.createElement("button");
+    mais.textContent = "＋ Adicionar IA";
+    mais.style.cssText = "width:100%;margin-bottom:8px;padding:12px;border-radius:12px";
+    mais.onclick = () => {
+      const nome = prompt("Nome da IA (ex.: Gemini)");
+      if (!nome) return;
+      const url = prompt("Endereço (deixe vazio para abrir pelo nome no PC)") || "";
+      const lista = lerIas();
+      lista.push({ nome: nome, url: url });
+      gravar("dita_ias", lista);
+      desenharIas();
+    };
+    caixa.appendChild(mais);
+  }
+  $("#btnIas").onclick = () => { desenharIas(); $("#ias").classList.add("aberta"); };
+  $("#fecharIas").onclick = () => $("#ias").classList.remove("aberta");
+
+  atualizarBadgeFila();
+
   $("#btnConf").onclick = () => { montarLista(); desenharLayouts(); $("#conf").classList.toggle("aberta"); };
   $("#fechar").onclick = () => $("#conf").classList.remove("aberta");
   $("#visivel").onclick = () => { try { NATIVO.ficarVisivel(); } catch (e) {} };
@@ -797,7 +915,7 @@
       if (el && el.classList.contains("aberta")) { el.classList.remove("aberta"); return true; }
       return false;
     };
-    return fechar("pad") || fechar("addConf") || fechar("conf");
+    return fechar("pad") || fechar("addConf") || fechar("conf") || fechar("fila") || fechar("ias");
   };
 
   // ----- teclado só abre na caixa: tocar fora fecha -----

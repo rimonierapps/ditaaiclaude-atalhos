@@ -2038,6 +2038,11 @@ public class MainActivity extends Activity {
     /** Digita o texto e, se pedido, pressiona Enter no fim. */
     void enviarTexto(String texto, boolean comEnter) {
         if (texto == null || texto.isEmpty()) return;
+        if (pc == null) {
+            guardarNaFila(texto, comEnter);
+            status("aviso", "Sem conexão: mensagem guardada na fila.");
+            return;
+        }
         String t = texto.replace("\r", "").replace("\t", " ");
         final String conteudo = t;
         fila.execute(() -> {
@@ -2065,6 +2070,71 @@ public class MainActivity extends Activity {
     }
 
     /** Laço de digitação; roda na fila, nunca na thread da interface. */
+    java.util.List<org.json.JSONObject> lerFila() {
+        java.util.List<org.json.JSONObject> itens = new java.util.ArrayList<>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(prefs.getString("fila", "[]"));
+            for (int i = 0; i < a.length(); i++) itens.add(a.getJSONObject(i));
+        } catch (Exception ignorado) { }
+        return itens;
+    }
+
+    void salvarFila(java.util.List<org.json.JSONObject> itens) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (org.json.JSONObject o : itens) a.put(o);
+        prefs.edit().putString("fila", a.toString()).apply();
+    }
+
+    void guardarNaFila(String texto, boolean comEnter) {
+        java.util.List<org.json.JSONObject> itens = lerFila();
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("t", texto);
+            o.put("enter", comEnter);
+            o.put("ok", false);
+            itens.add(o);
+        } catch (Exception ignorado) { }
+        salvarFila(itens);
+    }
+
+    /** Abre uma URL no Chrome: Super, "chrome", Enter, Ctrl+L, digita, Enter. */
+    void abrirUrlNoPc(String url) {
+        if (pc == null) { status("erro", "Sem conexão com o PC."); return; }
+        fila.execute(() -> {
+            segurarCpu(true);
+            try {
+                enviarRaw(0x08, 0); pausa(120); enviarRaw(0, 0); pausa(600);
+                digitarAgora("chrome"); pausa(400);
+                enviarRaw(0, 0x28); pausa(80); enviarRaw(0, 0);
+                pausa(1500);
+                enviarRaw(0x01, 0x0F); pausa(60); enviarRaw(0x01, 0); pausa(40); enviarRaw(0, 0);
+                pausa(250);
+                digitarAgora(url); pausa(250);
+                enviarRaw(0, 0x28); pausa(80); enviarRaw(0, 0);
+                soltarGarantido();
+            } finally {
+                segurarCpu(false);
+            }
+        });
+    }
+
+    /** Abre o app no PC pelo launcher: Super, digita o nome, Enter. */
+    void abrirNoPc(String nome) {
+        if (pc == null) { status("erro", "Sem conexão com o PC."); return; }
+        fila.execute(() -> {
+            segurarCpu(true);
+            try {
+                enviarRaw(0x08, 0); pausa(120); enviarRaw(0, 0); pausa(500);
+                digitarAgora(nome); pausa(400);
+                enviarRaw(0, 0x28); pausa(80); enviarRaw(0, 0);
+                pausa(300);
+                soltarGarantido();
+            } finally {
+                segurarCpu(false);
+            }
+        });
+    }
+
     /** Se a digitação engasgar, solta as teclas antes do PC começar a repetir. */
     void iniciarVigiaTeclas() {
         Thread vigia = new Thread(() -> {
@@ -2168,6 +2238,51 @@ public class MainActivity extends Activity {
             velocidadeDigitar = Math.max(1, Math.min(80, ms));
             prefs.edit().putInt("velocidade", velocidadeDigitar).apply();
             status("ok", "Velocidade da digitação: " + velocidadeDigitar + " ms");
+        }
+
+        @JavascriptInterface
+        public String filaJson() {
+            try {
+                org.json.JSONArray a = new org.json.JSONArray();
+                java.util.List<org.json.JSONObject> itens = lerFila();
+                for (int i = 0; i < itens.size(); i++) {
+                    org.json.JSONObject o = new org.json.JSONObject(itens.get(i).toString());
+                    o.put("i", i);
+                    a.put(o);
+                }
+                return a.toString();
+            } catch (Exception e) {
+                return "[]";
+            }
+        }
+
+        @JavascriptInterface
+        public void enviarFila(int indice) {
+            java.util.List<org.json.JSONObject> itens = lerFila();
+            if (indice < 0 || indice >= itens.size()) return;
+            try {
+                org.json.JSONObject o = itens.get(indice);
+                if (pc == null) { status("erro", "Ainda sem conexão com o PC."); return; }
+                enviarTexto(o.optString("t"), o.optBoolean("enter", true));
+                o.put("ok", true);
+                itens.set(indice, o);
+                salvarFila(itens);
+            } catch (Exception ignorado) { }
+        }
+
+        @JavascriptInterface
+        public void limparFila() {
+            prefs.edit().putString("fila", "[]").apply();
+        }
+
+        @JavascriptInterface
+        public void abrirApp(String nome) {
+            abrirNoPc(nome);
+        }
+
+        @JavascriptInterface
+        public void abrirUrl(String url) {
+            abrirUrlNoPc(url);
         }
 
         @JavascriptInterface
