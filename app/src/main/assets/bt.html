@@ -29,7 +29,7 @@
   .hbtn.on { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
 
   #base { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
-  body.limpo #topoWrap, body.limpo #respostas, body.limpo #segDir { display: none; }
+  body.limpo #topoWrap { display: none; }
   body.limpo #base { flex: 1; min-height: 0; }
   body.limpo #meio { flex: 1; min-height: 0; grid-template-columns: 1fr; grid-template-rows: 1fr; }
   body.limpo #padInline { height: 100%; }
@@ -151,12 +151,10 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v46</span>
+  <span id="versao">v47</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
-  <button class="hbtn" id="btnLimpo" title="Modo limpo">👁</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
-  <button class="hbtn" id="btnRestaurar" title="Restaurar padrão">↺</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
 
@@ -165,7 +163,7 @@
   <button class="b" id="btnIas">🤖 IAs</button>
 </div>
 
-<div id="topoWrap"><div id="topo"></div><button id="btnPagina" title="Nova página de atalhos">＋</button></div>
+<div id="topoWrap"><div id="topo"></div></div>
 
 <div id="base">
 <div id="campoWrap">
@@ -219,6 +217,11 @@
     <input id="msVel" type="number" min="1" max="80" step="1" inputmode="numeric" placeholder="ms">
     <button id="salvarVel">Salvar ms</button>
   </div>
+  <h3>Atalhos</h3>
+  <button id="confLimpo" class="forte">👁 Modo limpo: desligado</button>
+  <button id="confPagina" class="forte">＋ Nova página de atalhos</button>
+  <button id="confRestaurar" class="forte">↺ Restaurar atalhos padrão</button>
+
   <h3>Layout do teclado do PC</h3>
   <div id="layouts"></div>
   <button id="visivel" class="forte">📡 Deixar o celular visível</button>
@@ -272,7 +275,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v46";
+  const VERSAO = "v47";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -760,23 +763,31 @@
 
   atualizarBadgeFila();
 
-  (function () {
-    const b = $("#btnLimpo");
-    if (!b) return;
-    const aplicar = (limpo) => {
-      document.body.classList.toggle("limpo", limpo);
-      b.textContent = limpo ? "👁✔" : "👁";
-      b.title = limpo ? "Voltar ao normal" : "Modo limpo";
-      b.style.borderColor = limpo ? "var(--verde)" : "var(--borda)";
-      b.style.color = limpo ? "#9fe0b8" : "";
-    };
-    aplicar(ler("dita_limpo", false));
-    b.onclick = () => {
-      const limpo = !document.body.classList.contains("limpo");
-      gravar("dita_limpo", limpo);
-      aplicar(limpo);
-    };
-  })();
+  function aplicarLimpo(limpo) {
+    document.body.classList.toggle("limpo", limpo);
+    const b = $("#confLimpo");
+    if (b) b.textContent = "👁 Modo limpo: " + (limpo ? "ligado" : "desligado");
+    gravar("dita_limpo", limpo);
+  }
+  aplicarLimpo(ler("dita_limpo", false));
+  $("#confLimpo").onclick = () => aplicarLimpo(!document.body.classList.contains("limpo"));
+  $("#confPagina").onclick = () => {
+    gravar("dita_paginas", ler("dita_paginas", 0) + 1);
+    desenhar();
+  };
+  $("#confRestaurar").onclick = () => {
+    gravar("dita_ordem", []);
+    gravar("dita_ocultos", []);
+    gravar("dita_extras", []);
+    gravar("dita_paginas", 0);
+    extras = []; ocultos = [];
+    gravar("dita_extras", extras); gravar("dita_ocultos", ocultos);
+    excluindo = false;
+    const bx = $("#btnExcluir");
+    if (bx) bx.classList.remove("on");
+    desenhar();
+    window.sefStatus("ok", "Atalhos restaurados.");
+  };
 
   $("#btnConf").onclick = () => { montarLista(); desenharLayouts(); $("#conf").classList.toggle("aberta"); };
   $("#fechar").onclick = () => $("#conf").classList.remove("aberta");
@@ -1074,20 +1085,7 @@
     window.sefStatus("aviso", excluindo ? "Toque no atalho que quer excluir." : "Exclusão desligada.");
     desenhar();
   };
-  $("#btnRestaurar").onclick = () => {
-    extras = []; ocultos = [];
-    gravar("dita_extras", extras); gravar("dita_ocultos", ocultos);
-    excluindo = false; $("#btnExcluir").classList.remove("on");
-    desenhar();
-    window.sefStatus("ok", "Atalhos restaurados.");
-  };
 
-  $("#btnPagina").onclick = () => {
-    gravar("dita_paginas", ler("dita_paginas", 0) + 1);
-    desenhar();
-    const topo = $("#topo");
-    topo.scrollLeft = topo.scrollWidth;
-  };
   $("#versao").textContent = VERSAO;
   desenhar();
   if (!NATIVO) window.sefStatus("erro", "Esta tela só funciona dentro do app no celular.");
