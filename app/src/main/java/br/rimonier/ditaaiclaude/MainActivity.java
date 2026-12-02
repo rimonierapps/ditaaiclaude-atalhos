@@ -2108,6 +2108,31 @@ public class MainActivity extends Activity {
         salvarFila(itens);
     }
 
+    /** Controla a janela ativa do PC: max, min ou fechar. */
+    void controlarJanela(String acao) {
+        boolean win = "windows".equals(prefs.getString("so", "linux"));
+        int mods;
+        int uso;
+        if ("max".equals(acao)) {
+            mods = 0x08;
+            uso = win ? 0x52 : 0x4B; // Win+Up / Meta+PageUp
+        } else if ("min".equals(acao)) {
+            mods = 0x08;
+            uso = win ? 0x51 : 0x4E; // Win+Down / Meta+PageDown
+        } else {
+            mods = 0x04;
+            uso = 0x3D; // Alt+F4 nos dois
+        }
+        fila.execute(() -> {
+            try {
+                enviarRaw(mods, uso); pausa(70);
+                enviarRaw(mods, 0); pausa(50);
+                enviarRaw(0, 0);
+                soltarGarantido();
+            } catch (Exception ignorado) { }
+        });
+    }
+
     /** Abre o Konsole e roda um comando (ex.: "hermes webapp"). */
     void rodarNoTerminal(String comando) {
         if (pc == null) { status("erro", "Sem conexão com o PC."); return; }
@@ -2361,6 +2386,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void abrirUrlNovoChat(String url) {
             abrirUrlNoPc(url, true);
+        }
+
+        @JavascriptInterface
+        public void janela(String acao) {
+            controlarJanela(acao);
+        }
+
+        @JavascriptInterface
+        public void setSo(String sistema) {
+            prefs.edit().putString("so", "windows".equals(sistema) ? "windows" : "linux").apply();
+            status("ok", "Sistema do PC: " + ("windows".equals(sistema) ? "Windows" : "Linux"));
         }
 
         @JavascriptInterface

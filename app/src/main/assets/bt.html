@@ -26,7 +26,7 @@
     padding: 3px 6px; flex: none; }
   .hbtn { background: none; border: 1px solid var(--borda); color: var(--texto);
     border-radius: 10px; padding: 5px 7px; font-size: 15px; flex: none; }
-  .hbtn.on { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
+  .hbtn.on, .b.on { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
 
   #base { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
   body.limpo #topoWrap { display: none; }
@@ -36,6 +36,8 @@
   body.limpo #padInline { min-height: 160px; }
   body.limpo #campoWrap { flex: none; }
   #barraApps { display: flex; gap: 8px; flex: none; }
+  #barraJanela { display: flex; gap: 8px; flex: none; justify-content: flex-end; }
+  #barraJanela .b { width: 60px; min-height: 40px; font-size: 16px; }
   #barraApps .b { flex: 1; min-height: 52px; font-size: 14px; }
   #topoWrap { position: relative; flex: 1; min-height: 0; display: flex; }
   #topo { flex: 1; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory;
@@ -151,16 +153,23 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v47</span>
+  <span id="versao">v49</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
-  <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
-  <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
 
 <div id="barraApps">
   <button class="b" id="btnFila">📥 Fila</button>
   <button class="b" id="btnIas">🤖 IAs</button>
+  <button class="b" id="btnAdd" title="Adicionar atalho">＋</button>
+  <button class="b" id="btnExcluir" title="Excluir atalho">🗑</button>
+  <button class="b" id="btnLimpo" title="Modo limpo">👁</button>
+</div>
+
+<div id="barraJanela">
+  <button class="b" id="janMax" title="Maximizar a janela ativa">▢</button>
+  <button class="b" id="janMin" title="Minimizar a janela ativa">—</button>
+  <button class="b" id="janFechar" title="Fechar a janela ativa">✕</button>
 </div>
 
 <div id="topoWrap"><div id="topo"></div></div>
@@ -218,9 +227,11 @@
     <button id="salvarVel">Salvar ms</button>
   </div>
   <h3>Atalhos</h3>
-  <button id="confLimpo" class="forte">👁 Modo limpo: desligado</button>
   <button id="confPagina" class="forte">＋ Nova página de atalhos</button>
   <button id="confRestaurar" class="forte">↺ Restaurar atalhos padrão</button>
+
+  <h3>Sistema do PC</h3>
+  <div id="sistemas"></div>
 
   <h3>Layout do teclado do PC</h3>
   <div id="layouts"></div>
@@ -275,7 +286,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v47";
+  const VERSAO = "v49";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -765,12 +776,42 @@
 
   function aplicarLimpo(limpo) {
     document.body.classList.toggle("limpo", limpo);
-    const b = $("#confLimpo");
-    if (b) b.textContent = "👁 Modo limpo: " + (limpo ? "ligado" : "desligado");
+    const b = $("#btnLimpo");
+    if (b) {
+      b.textContent = limpo ? "👁✔" : "👁";
+      b.style.borderColor = limpo ? "var(--verde)" : "var(--borda)";
+      b.style.color = limpo ? "#9fe0b8" : "";
+    }
     gravar("dita_limpo", limpo);
   }
   aplicarLimpo(ler("dita_limpo", false));
-  $("#confLimpo").onclick = () => aplicarLimpo(!document.body.classList.contains("limpo"));
+  $("#btnLimpo").onclick = () => aplicarLimpo(!document.body.classList.contains("limpo"));
+
+  const SISTEMAS = [["linux", "Linux (KDE)"], ["windows", "Windows 11"]];
+  function desenharSistemas() {
+    const caixa = $("#sistemas");
+    if (!caixa) return;
+    const atual = ler("dita_so", "linux");
+    caixa.innerHTML = "";
+    SISTEMAS.forEach(([id, nome]) => {
+      const b = document.createElement("button");
+      b.textContent = nome;
+      b.style.cssText = "margin:0 6px 6px 0;padding:9px 10px;border-radius:8px";
+      if (id === atual) b.style.borderColor = "var(--verde)";
+      b.onclick = () => {
+        gravar("dita_so", id);
+        try { NATIVO && NATIVO.setSo(id); } catch (e) {}
+        desenharSistemas();
+      };
+      caixa.appendChild(b);
+    });
+  }
+  desenharSistemas();
+  try { if (NATIVO) NATIVO.setSo(ler("dita_so", "linux")); } catch (e) {}
+
+  $("#janMax").onclick = () => { try { NATIVO && NATIVO.janela("max"); } catch (e) {} };
+  $("#janMin").onclick = () => { try { NATIVO && NATIVO.janela("min"); } catch (e) {} };
+  $("#janFechar").onclick = () => { try { NATIVO && NATIVO.janela("fechar"); } catch (e) {} };
   $("#confPagina").onclick = () => {
     gravar("dita_paginas", ler("dita_paginas", 0) + 1);
     desenhar();
