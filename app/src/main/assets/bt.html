@@ -144,7 +144,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v39</span>
+  <span id="versao">v40</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnExcluir" title="Excluir atalhos">🗑</button>
@@ -262,7 +262,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v39";
+  const VERSAO = "v40";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -701,9 +701,9 @@
   $("#fecharFila").onclick = () => $("#fila").classList.remove("aberta");
 
   const IAS_PADRAO = [
-    { nome: "DeepSeek Harness", url: "http://127.0.0.1:3080/" },
-    { nome: "Claude", url: "https://claude.ai/chat/" },
-    { nome: "ChatGPT", url: "https://chatgpt.com/" },
+    { nome: "DeepSeek Harness", url: "http://127.0.0.1:3080/", dsh: true },
+    { nome: "Claude", url: "https://claude.ai/new" },
+    { nome: "ChatGPT", url: "https://chatgpt.com/", novo: true },
     { nome: "Hermes", url: "http://127.0.0.1:9120/" },
   ];
   function lerIas() {
@@ -720,7 +720,9 @@
       b.style.cssText = "width:100%;margin-bottom:8px;padding:14px;border-radius:12px;text-align:left";
       b.onclick = () => {
         try {
-          if (item.url) NATIVO.abrirUrl(item.url);
+          if (item.url && item.dsh) NATIVO.abrirUrlNovoDsH(item.url);
+          else if (item.url && item.novo) NATIVO.abrirUrlNovoChat(item.url);
+          else if (item.url) NATIVO.abrirUrl(item.url);
           else NATIVO.abrirApp(item.nome.toLowerCase());
         } catch (e) {}
         $("#ias").classList.remove("aberta");

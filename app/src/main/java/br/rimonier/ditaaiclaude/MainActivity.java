@@ -2098,7 +2098,12 @@ public class MainActivity extends Activity {
     }
 
     /** Abre uma URL no Chrome: Super, "chrome", Enter, Ctrl+L, digita, Enter. */
-    void abrirUrlNoPc(String url) {
+    void abrirUrlNoPc(String url) { abrirUrlNoPc(url, 0); }
+
+    void abrirUrlNoPc(String url, boolean novoChat) { abrirUrlNoPc(url, novoChat ? 1 : 0); }
+
+    /** modo 0 = só abrir, 1 = novo chat (Ctrl+Shift+O), 2 = nova sessão do DSH (Ctrl+Shift+,). */
+    void abrirUrlNoPc(String url, int modo) {
         if (pc == null) { status("erro", "Sem conexão com o PC."); return; }
         fila.execute(() -> {
             segurarCpu(true);
@@ -2112,6 +2117,12 @@ public class MainActivity extends Activity {
                 digitarAgora(url); pausa(250);
                 enviarRaw(0, 0x28); pausa(80); enviarRaw(0, 0);
                 soltarGarantido();
+                if (modo > 0) {
+                    pausa(1800); // deixa a página carregar
+                    int tecla = modo == 2 ? 0x36 : 0x12; // vírgula (DSH) / O (ChatGPT)
+                    enviarRaw(0x03, tecla); pausa(60);
+                    enviarRaw(0x03, 0); pausa(40); enviarRaw(0, 0);
+                }
             } finally {
                 segurarCpu(false);
             }
@@ -2283,6 +2294,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void abrirUrl(String url) {
             abrirUrlNoPc(url);
+        }
+
+        @JavascriptInterface
+        public void abrirUrlNovoChat(String url) {
+            abrirUrlNoPc(url, true);
+        }
+
+        @JavascriptInterface
+        public void abrirUrlNovoDsH(String url) {
+            abrirUrlNoPc(url, 2);
         }
 
         @JavascriptInterface
