@@ -31,7 +31,8 @@
   #base { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
   body.limpo #topoWrap, body.limpo #respostas, body.limpo #segDir { display: none; }
   body.limpo #base { flex: 1; min-height: 0; }
-  body.limpo #meio { flex: 1; min-height: 0; grid-template-columns: 1fr; }
+  body.limpo #meio { flex: 1; min-height: 0; grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  body.limpo #padInline { height: 100%; }
   body.limpo #padInline { min-height: 160px; }
   body.limpo #campoWrap { flex: none; }
   #barraApps { display: flex; gap: 8px; flex: none; }
@@ -150,7 +151,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v45</span>
+  <span id="versao">v46</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnAdd" title="Adicionar atalho">＋</button>
   <button class="hbtn" id="btnLimpo" title="Modo limpo">👁</button>
@@ -271,7 +272,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v45";
+  const VERSAO = "v46";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -764,6 +765,8 @@
     if (!b) return;
     const aplicar = (limpo) => {
       document.body.classList.toggle("limpo", limpo);
+      b.textContent = limpo ? "👁✔" : "👁";
+      b.title = limpo ? "Voltar ao normal" : "Modo limpo";
       b.style.borderColor = limpo ? "var(--verde)" : "var(--borda)";
       b.style.color = limpo ? "#9fe0b8" : "";
     };
