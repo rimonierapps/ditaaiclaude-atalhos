@@ -92,7 +92,9 @@
   #segLinux { background: linear-gradient(160deg, #e0524f, #b33330); border: none; color: #fff; }
   #segLinux small { color: #ffdcdb; }
   #segLinux.ativo { background: #ff2d2d; transform: scale(.97); }
-  #pico { font-size: 11px; font-weight: 700; }
+  #pico { font-size: 10px; font-weight: 700; min-height: 46px; padding: 4px 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    line-height: 1.15; gap: 2px; }
   #pico.pico { background: #4a1a1a; border-color: #e0524f; color: #ffb3b0; }
   #pico.fora { background: #143a26; border-color: #2c5a45; color: #9fe0b8; }
   #segLinux.cancelar { background: #4a4f57; transform: scale(.97); }
@@ -155,7 +157,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v53</span>
+  <span id="versao">v54</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
@@ -262,6 +264,12 @@
   </div>
 </div>
 
+<div id="horarios" class="painel">
+  <h3>Horário de pico da API</h3>
+  <div id="tabelaHorarios" class="dica"></div>
+  <button id="fecharHorarios" class="forte">Fechar</button>
+</div>
+
 <div id="fila" class="painel">
   <h3>Mensagens</h3>
   <div id="listaFila"></div>
@@ -295,7 +303,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v53";
+  const VERSAO = "v54";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -996,6 +1004,25 @@
     b.textContent = pico ? "Peak" : "Off-peak";
     b.title = pico ? "Peak: horário de pico (off-peak custa metade)" : "Off-peak: metade do preço";
   }
+  function desenharHorarios() {
+    const caixa = $("#tabelaHorarios");
+    if (!caixa) return;
+    const off = -new Date().getTimezoneOffset() / 60;
+    const fmt = (h) => String(h).padStart(2, "0") + ":00";
+    const local = (h) => {
+      let l = (h + off + 24) % 24;
+      return String(Math.floor(l)).padStart(2, "0") + ":" + String(Math.round((l % 1) * 60)).padStart(2, "0");
+    };
+    caixa.innerHTML =
+      "<b>Pico</b> (custa o dobro): segunda a sexta,<br>" +
+      "01:00–04:00 e 06:00–10:00 UTC<br>" +
+      "(aqui: " + local(1) + "–" + local(4) + " e " + local(6) + "–" + local(10) + ")<br><br>" +
+      "<b>Fora de pico</b> (metade do preço): todo o resto —<br>" +
+      "inclui fins de semana e feriados chineses inteiros.<br><br>" +
+      "Estados atuais: <b>" + (emPico() ? "PICO" : "FORA DE PICO") + "</b>";
+  }
+  $("#pico").onclick = () => { desenharHorarios(); $("#horarios").classList.add("aberta"); };
+  $("#fecharHorarios").onclick = () => $("#horarios").classList.remove("aberta");
   setInterval(atualizarPico, 60000);
   atualizarPico();
 
@@ -1014,7 +1041,7 @@
       if (el && el.classList.contains("aberta")) { el.classList.remove("aberta"); return true; }
       return false;
     };
-    return fechar("pad") || fechar("addConf") || fechar("conf") || fechar("fila") || fechar("ias");
+    return fechar("pad") || fechar("addConf") || fechar("conf") || fechar("fila") || fechar("ias") || fechar("horarios");
   };
 
   // ----- teclado só abre na caixa: tocar fora fecha -----
