@@ -157,7 +157,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v56</span>
+  <span id="versao">v57</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
@@ -278,8 +278,14 @@
 
 <div id="ias" class="painel" style="overflow-y:auto">
   <h3>Abrir no PC</h3>
-  <button id="btnTelegram" class="forte">📨 Hermes no Telegram (@rimon_bot)</button>
   <div id="listaIas"></div>
+
+  <h3>Telegram</h3>
+  <div class="linhaMs">
+    <input id="botTelegram" placeholder="@ do bot (ex.: rimon_bot)">
+    <button id="btnTelegram">Abrir</button>
+  </div>
+
   <button id="fecharIas" class="forte">Fechar</button>
 </div>
 
@@ -304,7 +310,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v56";
+  const VERSAO = "v57";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -789,8 +795,12 @@
   }
   $("#btnIas").onclick = () => { desenharIas(); $("#ias").classList.add("aberta"); };
   const btTelegram = $("#btnTelegram");
+  const campoBot = $("#botTelegram");
+  if (campoBot) campoBot.value = ler("dita_bot", "rimon_bot");
   if (btTelegram) btTelegram.onclick = () => {
-    try { NATIVO && NATIVO.abrirTelegram("rimon_bot"); } catch (e) {}
+    const b = (campoBot && campoBot.value ? campoBot.value : "rimon_bot").trim().replace(/^@/, "");
+    gravar("dita_bot", b);
+    try { NATIVO && NATIVO.abrirTelegram(b); } catch (e) {}
   };
   $("#fecharIas").onclick = () => $("#ias").classList.remove("aberta");
 
