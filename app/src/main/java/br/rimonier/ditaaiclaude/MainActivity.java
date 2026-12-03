@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -2108,6 +2109,43 @@ public class MainActivity extends Activity {
         salvarFila(itens);
     }
 
+    /** Abre o Telegram no chat do bot (sem navegador). */
+    void abrirTelegram(String usuario) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?domain=" + usuario));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/" + usuario));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception ignorado) {
+                status("erro", "Telegram não encontrado neste celular.");
+            }
+        }
+    }
+
+    /** Testa o servidor Wi-Fi do PC (GET /ping). */
+    void testarWifi(final String host, final int porta) {
+        fila.execute(() -> {
+            try {
+                java.net.URL u = new java.net.URL("http://" + host + ":" + porta + "/ping");
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
+                c.setConnectTimeout(3000);
+                c.setReadTimeout(3000);
+                int codigo = c.getResponseCode();
+                java.io.InputStream in = c.getInputStream();
+                String corpo = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
+                in.close();
+                status(codigo == 200 ? "ok" : "erro",
+                        codigo == 200 ? "Wi-Fi OK: " + corpo : "Wi-Fi respondeu " + codigo);
+            } catch (Exception e) {
+                status("erro", "Sem servidor em " + host + ":" + porta + " (" + e.getClass().getSimpleName() + ")");
+            }
+        });
+    }
+
     /** Controla a janela ativa do PC: max, min ou fechar. */
     void controlarJanela(String acao) {
         boolean win = "windows".equals(prefs.getString("so", "linux"));
@@ -2389,6 +2427,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void abrirUrlNovoChat(String url) {
             abrirUrlNoPc(url, true);
+        }
+
+        @JavascriptInterface
+        public void abrirTelegram(String usuario) {
+            MainActivity.this.abrirTelegram(usuario);
+        }
+
+        @JavascriptInterface
+        public void testarWifi(String host, int porta) {
+            MainActivity.this.testarWifi(host, porta);
         }
 
         @JavascriptInterface
