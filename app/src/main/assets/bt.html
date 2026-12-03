@@ -155,7 +155,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v51</span>
+  <span id="versao">v52</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
@@ -295,7 +295,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v51";
+  const VERSAO = "v52";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -779,14 +779,6 @@
     caixa.appendChild(mais);
   }
   $("#btnIas").onclick = () => { desenharIas(); $("#ias").classList.add("aberta"); };
-  $("#btnTelegram").onclick = () => { try { NATIVO && NATIVO.abrirTelegram("rimon_bot"); } catch (e) {} };
-  $("#testarWifi").onclick = () => {
-    const ip = ($("#ipWifi").value || "").trim();
-    if (!ip) { window.sefStatus("erro", "Digite o IP do PC."); return; }
-    gravar("dita_ip", ip);
-    try { NATIVO && NATIVO.testarWifi(ip, 8790); } catch (e) {}
-  };
-  (function () { const c = $("#ipWifi"); if (c) c.value = ler("dita_ip", ""); })();
   $("#fecharIas").onclick = () => $("#ias").classList.remove("aberta");
 
   atualizarBadgeFila();

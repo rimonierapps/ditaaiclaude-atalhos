@@ -10,8 +10,8 @@ android {
         applicationId 'br.rimonier.ditaaiclaude'
         minSdk 28
         targetSdk 34
-        versionCode 51
-        versionName '51'
+        versionCode 52
+        versionName '52'
     }
 
     // Chave fixa: assim cada versão nova instala por cima da anterior
