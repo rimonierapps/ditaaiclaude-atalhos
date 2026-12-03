@@ -10,8 +10,23 @@ android {
         applicationId 'br.rimonier.ditaaiclaude'
         minSdk 28
         targetSdk 34
-        versionCode 52
-        versionName '52'
+        versionCode 53
+        versionName '53'
+        manifestPlaceholders = [appLabel: "DitaAíClaude (atalhos)"]
+    }
+
+    buildTypes {
+        debug {
+            manifestPlaceholders = [appLabel: "DitaAíClaude (atalhos)"]
+        }
+        // Cópia de emergência: instala ao lado, com outro pacote e outro nome.
+        emergencia {
+            initWith debug
+            applicationIdSuffix ".emergencia"
+            versionNameSuffix "-emergencia"
+            signingConfig signingConfigs.debug
+            manifestPlaceholders = [appLabel: "DitaAíMonier - Emergência Backup"]
+        }
     }
 
     // Chave fixa: assim cada versão nova instala por cima da anterior
