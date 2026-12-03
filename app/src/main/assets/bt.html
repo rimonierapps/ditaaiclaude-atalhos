@@ -157,7 +157,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v54</span>
+  <span id="versao">v56</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
@@ -250,10 +250,10 @@
     <button id="padFechar">Fechar</button>
   </div>
   <div id="padJanela">
-    <button class="b" id="padMax" title="Maximizar">▢</button>
-    <button class="b" id="padMin" title="Minimizar">—</button>
-    <button class="b" id="padFechar" title="Fechar">✕</button>
-    <button class="b" id="padRestaurar" title="Restaurar janelas">▣</button>
+    <button class="b" id="padJanMax" title="Maximizar">▢</button>
+    <button class="b" id="padJanMin" title="Minimizar">—</button>
+    <button class="b" id="padJanFechar" title="Fechar">✕</button>
+    <button class="b" id="padJanRestaurar" title="Restaurar janelas">▣</button>
   </div>
   <div id="padArea">Arraste para mover · toque para clicar</div>
   <div id="padBotoes">
@@ -278,6 +278,7 @@
 
 <div id="ias" class="painel" style="overflow-y:auto">
   <h3>Abrir no PC</h3>
+  <button id="btnTelegram" class="forte">📨 Hermes no Telegram (@rimon_bot)</button>
   <div id="listaIas"></div>
   <button id="fecharIas" class="forte">Fechar</button>
 </div>
@@ -303,7 +304,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v54";
+  const VERSAO = "v56";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -787,6 +788,10 @@
     caixa.appendChild(mais);
   }
   $("#btnIas").onclick = () => { desenharIas(); $("#ias").classList.add("aberta"); };
+  const btTelegram = $("#btnTelegram");
+  if (btTelegram) btTelegram.onclick = () => {
+    try { NATIVO && NATIVO.abrirTelegram("rimon_bot"); } catch (e) {}
+  };
   $("#fecharIas").onclick = () => $("#ias").classList.remove("aberta");
 
   atualizarBadgeFila();
@@ -830,10 +835,10 @@
   $("#janMin").onclick = () => { try { NATIVO && NATIVO.janela("min"); } catch (e) {} };
   $("#janFechar").onclick = () => { try { NATIVO && NATIVO.janela("fechar"); } catch (e) {} };
   $("#janRestaurar").onclick = () => { try { NATIVO && NATIVO.janela("restaurar"); } catch (e) {} };
-  $("#padMax").onclick = () => { try { NATIVO && NATIVO.janela("max"); } catch (e) {} };
-  $("#padMin").onclick = () => { try { NATIVO && NATIVO.janela("min"); } catch (e) {} };
-  $("#padFechar").onclick = () => { try { NATIVO && NATIVO.janela("fechar"); } catch (e) {} };
-  $("#padRestaurar").onclick = () => { try { NATIVO && NATIVO.janela("restaurar"); } catch (e) {} };
+  $("#padJanMax").onclick = () => { try { NATIVO && NATIVO.janela("max"); } catch (e) {} };
+  $("#padJanMin").onclick = () => { try { NATIVO && NATIVO.janela("min"); } catch (e) {} };
+  $("#padJanFechar").onclick = () => { try { NATIVO && NATIVO.janela("fechar"); } catch (e) {} };
+  $("#padJanRestaurar").onclick = () => { try { NATIVO && NATIVO.janela("restaurar"); } catch (e) {} };
   $("#confPagina").onclick = () => {
     gravar("dita_paginas", ler("dita_paginas", 0) + 1);
     desenhar();
@@ -924,7 +929,7 @@
   ligarPad($("#padInline"));
 
   $("#btnMouse").onclick = () => { $("#pad").classList.toggle("aberta"); };
-  $("#padFechar").onclick = () => $("#pad").classList.remove("aberta");
+  $("#padJanFechar").onclick = () => $("#pad").classList.remove("aberta");
   $("#padEsq").onclick = () => cliqueMouse(1);
   $("#padDir").onclick = () => cliqueMouse(2);
   $("#padRodaCima").onclick = () => { try { NATIVO && NATIVO.mouseRoda(1); } catch (e) {} };
@@ -987,8 +992,8 @@
     const iso = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" });
     return FERIADOS_2026.some(([a, b]) => iso >= a && iso <= b);
   }
-  function emPico() {
-    const d = new Date();
+  function emPico(d) {
+    d = d || new Date();
     const dia = d.getUTCDay();
     if (dia === 0 || dia === 6) return false;
     if (feriadoHoje()) return false;
@@ -1004,22 +1009,43 @@
     b.textContent = pico ? "Peak" : "Off-peak";
     b.title = pico ? "Peak: horário de pico (off-peak custa metade)" : "Off-peak: metade do preço";
   }
+  function emPicoData(d) { return emPico(d); }
+
+  function minutosAte(mudarParaPico) {
+    const agora = Date.now();
+    for (let m = 1; m <= 7 * 24 * 60; m++) {
+      if (emPicoData(new Date(agora + m * 60000)) === mudarParaPico) return m;
+    }
+    return 0;
+  }
+
+  function hm(min) {
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return (h ? h + "h " : "") + (m ? m + "min" : (h ? "" : "menos de 1 min"));
+  }
+
   function desenharHorarios() {
     const caixa = $("#tabelaHorarios");
     if (!caixa) return;
-    const off = -new Date().getTimezoneOffset() / 60;
-    const fmt = (h) => String(h).padStart(2, "0") + ":00";
-    const local = (h) => {
-      let l = (h + off + 24) % 24;
-      return String(Math.floor(l)).padStart(2, "0") + ":" + String(Math.round((l % 1) * 60)).padStart(2, "0");
+    // horário de São Paulo (UTC-3)
+    const sp = (hUTC) => {
+      const l = (hUTC - 3 + 24) % 24;
+      return String(l).padStart(2, "0") + ":00";
     };
+    const pico = emPicoData();
+    const falta = pico ? minutosAte(false) : minutosAte(true);
     caixa.innerHTML =
-      "<b>Pico</b> (custa o dobro): segunda a sexta,<br>" +
-      "01:00–04:00 e 06:00–10:00 UTC<br>" +
-      "(aqui: " + local(1) + "–" + local(4) + " e " + local(6) + "–" + local(10) + ")<br><br>" +
-      "<b>Fora de pico</b> (metade do preço): todo o resto —<br>" +
-      "inclui fins de semana e feriados chineses inteiros.<br><br>" +
-      "Estados atuais: <b>" + (emPico() ? "PICO" : "FORA DE PICO") + "</b>";
+      "<b>Estado agora: " + (pico ? "PICO" : "FORA DE PICO") + "</b><br>" +
+      "<span style=\"color:#9fe0b8\">" +
+      (pico ? "Faltam " + hm(falta) + " para acabar o pico."
+            : "Faltam " + hm(falta) + " para começar o pico.") +
+      "</span><br><br>" +
+      "<b>Horário de São Paulo (GMT−3)</b><br>" +
+      "Pico: seg–sex, <b>" + sp(1) + "–" + sp(4) + "</b> e <b>" + sp(6) + "–" + sp(10) + "</b><br>" +
+      "Fora de pico: <b>" + sp(4) + "–" + sp(6) + "</b> e <b>" + sp(10) + "–" + sp(1) + "</b><br><br>" +
+      "<b>UTC</b><br>Pico: 01:00–04:00 e 06:00–10:00<br>" +
+      "Fora de pico custa metade; fins de semana e feriados chineses são fora de pico o dia todo.";
   }
   $("#pico").onclick = () => { desenharHorarios(); $("#horarios").classList.add("aberta"); };
   $("#fecharHorarios").onclick = () => $("#horarios").classList.remove("aberta");

@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -2108,6 +2109,23 @@ public class MainActivity extends Activity {
         salvarFila(itens);
     }
 
+    /** Abre o Telegram no chat do bot (sem navegador). */
+    void abrirTelegram(String usuario) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?domain=" + usuario));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/" + usuario));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception ignorado) {
+                status("erro", "Telegram não encontrado neste celular.");
+            }
+        }
+    }
+
     /** Controla a janela ativa do PC: max, min ou fechar. */
     void controlarJanela(String acao) {
         boolean win = "windows".equals(prefs.getString("so", "linux"));
@@ -2389,6 +2407,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void abrirUrlNovoChat(String url) {
             abrirUrlNoPc(url, true);
+        }
+
+        @JavascriptInterface
+        public void abrirTelegram(String usuario) {
+            MainActivity.this.abrirTelegram(usuario);
         }
 
         @JavascriptInterface

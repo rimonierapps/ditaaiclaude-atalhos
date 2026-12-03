@@ -45,25 +45,21 @@ jobs:
         run: cp pc/index.html app/src/main/assets/index.html
 
       - name: Compilar
-        run: gradle assembleDebug assembleEmergencia --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Ler versão
         id: ver
         run: echo "v=$(grep -oP "versionName '\\K[^']+" app/build.gradle)" >> "$GITHUB_OUTPUT"
 
-      - name: Renomear APKs
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk DitaAiClaude-atalhos-v${{ steps.ver.outputs.v }}.apk
-          cp app/build/outputs/apk/emergencia/app-emergencia.apk DitaAiMonier-Emergencia-v${{ steps.ver.outputs.v }}.apk
+      - name: Renomear APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk DitaAiClaude-atalhos-v${{ steps.ver.outputs.v }}.apk
 
       - name: Publicar em Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.v }}-build${{ github.run_number }}
           name: DitaAíClaude (atalhos) v${{ steps.ver.outputs.v }} (build ${{ github.run_number }})
-          files: |
-            DitaAiClaude-atalhos-v${{ steps.ver.outputs.v }}.apk
-            DitaAiMonier-Emergencia-v${{ steps.ver.outputs.v }}.apk
+          files: DitaAiClaude-atalhos-v${{ steps.ver.outputs.v }}.apk
 
       - name: Enviar APK pelo Telegram
         if: ${{ env.TG_TOKEN != '' }}
@@ -72,10 +68,6 @@ jobs:
             --form-string "chat_id=${TG_CHAT}" \
             --form-string "caption=DitaAíClaude (atalhos) v${{ steps.ver.outputs.v }} (build ${{ github.run_number }})" \
             -F "document=@DitaAiClaude-atalhos-v${{ steps.ver.outputs.v }}.apk" > /dev/null
-          curl -sS -f "https://api.telegram.org/bot${TG_TOKEN}/sendDocument" \
-            --form-string "chat_id=${TG_CHAT}" \
-            --form-string "caption=DitaAíMonier - Emergência Backup v${{ steps.ver.outputs.v }} (build ${{ github.run_number }})" \
-            -F "document=@DitaAiMonier-Emergencia-v${{ steps.ver.outputs.v }}.apk" > /dev/null
 
       - name: Avisar falha pelo Telegram
         if: ${{ failure() && env.TG_TOKEN != '' }}
