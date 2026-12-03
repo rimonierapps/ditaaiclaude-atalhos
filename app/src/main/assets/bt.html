@@ -95,6 +95,7 @@
   #pico { font-size: 10px; font-weight: 700; min-height: 46px; padding: 4px 8px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     line-height: 1.15; gap: 2px; }
+  #pico small { font-size: 9px; font-weight: 600; opacity: .9; }
   #pico.pico { background: #4a1a1a; border-color: #e0524f; color: #ffb3b0; }
   #pico.fora { background: #143a26; border-color: #2c5a45; color: #9fe0b8; }
   #segLinux.cancelar { background: #4a4f57; transform: scale(.97); }
@@ -157,7 +158,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v57</span>
+  <span id="versao">v58</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
@@ -310,7 +311,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v57";
+  const VERSAO = "v58";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -1016,8 +1017,10 @@
     const pico = emPico();
     b.classList.toggle("pico", pico);
     b.classList.toggle("fora", !pico);
-    b.textContent = pico ? "Peak" : "Off-peak";
-    b.title = pico ? "Peak: horário de pico (off-peak custa metade)" : "Off-peak: metade do preço";
+    const falta = pico ? minutosAte(false) : minutosAte(true);
+    b.innerHTML = (pico ? "Peak" : "Off-peak") + "<small>" + hm(falta) + "</small>";
+    b.title = pico ? "Peak: falta " + hm(falta) + " para acabar"
+                   : "Off-peak: falta " + hm(falta) + " para o pico";
   }
   function emPicoData(d) { return emPico(d); }
 

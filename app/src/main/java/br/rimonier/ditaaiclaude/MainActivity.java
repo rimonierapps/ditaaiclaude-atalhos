@@ -2111,13 +2111,14 @@ public class MainActivity extends Activity {
 
     /** Abre o Telegram no chat do bot (sem navegador). */
     void abrirTelegram(String usuario) {
+        // https primeiro: o Telegram intercepta o link e abre a conversa certa
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?domain=" + usuario));
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/" + usuario));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Exception e) {
             try {
-                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/" + usuario));
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?domain=" + usuario));
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(i);
             } catch (Exception ignorado) {
