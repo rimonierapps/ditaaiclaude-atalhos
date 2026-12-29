@@ -1,6 +1,8 @@
 package br.rimonier.ditaaiclaude;
 
+import android.accessibilityservice.AccessibilityButtonController;
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.GestureDescription;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -11,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -18,33 +21,72 @@ import android.widget.Toast;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Envia um texto ao app do ChatGPT e depois ao do Claude, no próprio celular:
+ * Envia um texto, no próprio celular, a cada IA marcada em Provedores:
  * abre o app, escreve no campo de mensagem e toca em Enviar.
- * Só age quando o usuário pede (enviarParaTodos) e só nesses dois pacotes.
+ * Só age quando o usuário pede (enviarParaTodos) e só nos apps marcados.
  */
 public class ServicoEnvio extends AccessibilityService {
-
-    static final String[][] DESTINOS = {
-            {"com.openai.chatgpt", "ChatGPT"},
-            {"com.anthropic.claude", "Claude"},
-    };
 
     static volatile ServicoEnvio instancia;
 
     private final ExecutorService fila = Executors.newSingleThreadExecutor();
     private final AtomicBoolean ocupado = new AtomicBoolean();
+    private volatile boolean cancelar;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onServiceConnected() {
         instancia = this;
+        limitarApps();
+        try {
+            getAccessibilityButtonController().registerAccessibilityButtonCallback(
+                    new AccessibilityButtonController.AccessibilityButtonCallback() {
+                        @Override
+                        public void onClicked(AccessibilityButtonController c) {
+                            botaoFlutuante();
+                        }
+                    });
+        } catch (Exception ignorado) { }
+    }
+
+    /** O Android só entrega a este serviço os eventos dos apps marcados. */
+    private void limitarApps() {
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        Set<String> p = new LinkedHashSet<>();
+        p.add(getPackageName());
+        for (Provedores.Ia i : Provedores.ativas(this)) {
+            p.addAll(i.pacotes);
+            p.addAll(i.janelas);
+        }
+        info.packageNames = p.toArray(new String[0]);
+        setServiceInfo(info);
+    }
+
+    /** Toque: começa a ouvir; outro toque: envia; durante o envio: interrompe. */
+    private void botaoFlutuante() {
+        if (ocupado.get()) {
+            cancelar = true;
+            Toast.makeText(this, "Parando o envio…", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        MainActivity tela = MainActivity.naFrente;
+        if (tela != null) {
+            tela.alternarDitadoCelular();
+            return;
+        }
+        startActivity(new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("ditar", true));
     }
 
     @Override
@@ -69,24 +111,37 @@ public class ServicoEnvio extends AccessibilityService {
     /** Devolve false se ainda houver um envio em andamento. */
     boolean enviarParaTodos(String texto) {
         if (!ocupado.compareAndSet(false, true)) return false;
+        cancelar = false;
+        limitarApps();
+        final List<Provedores.Ia> destinos = Provedores.ativas(this);
         try {
             fila.execute(() -> {
-                StringBuilder resumo = new StringBuilder();
+                List<String> foram = new ArrayList<>();
+                List<String> falharam = new ArrayList<>();
+                PowerManager.WakeLock tela = manterTela();
                 try {
-                    for (String[] d : DESTINOS) {
+                    for (Provedores.Ia d : destinos) {
+                        if (cancelar) break;
                         String r;
                         try {
-                            r = enviarPara(d[0], texto);
+                            r = enviarPara(d, texto);
                         } catch (InterruptedException e) {
                             return;
                         } catch (Exception e) {
                             r = "erro (" + e.getClass().getSimpleName() + ")";
                         }
-                        if (resumo.length() > 0) resumo.append("\n");
-                        resumo.append(d[1]).append(": ").append(r);
+                        if ("enviado".equals(r)) foram.add(d.nome); else falharam.add(d.nome);
+                        Provedores.prefs(this).edit().putString("res_" + d.id, r).apply();
                     }
-                    avisar(resumo.toString());
+                    String resumo = foram.isEmpty() ? "" : "Enviado: " + String.join(", ", foram);
+                    if (!falharam.isEmpty()) {
+                        resumo += (resumo.isEmpty() ? "" : "\n")
+                                + "Confira: " + String.join(", ", falharam);
+                    }
+                    if (cancelar) resumo += (resumo.isEmpty() ? "" : "\n") + "Envio interrompido";
+                    avisar(resumo);
                 } finally {
+                    if (tela != null && tela.isHeld()) tela.release();
                     ocupado.set(false);
                 }
             });
@@ -97,15 +152,31 @@ public class ServicoEnvio extends AccessibilityService {
         return true;
     }
 
-    private String enviarPara(String pacote, String texto) throws InterruptedException {
+    /** Com várias IAs o envio demora; a tela não pode apagar no meio. */
+    @SuppressWarnings("deprecation")
+    private PowerManager.WakeLock manterTela() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            PowerManager.WakeLock w = pm.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "ditaai:envio");
+            w.acquire(5 * 60 * 1000L);
+            return w;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String enviarPara(Provedores.Ia ia, String texto) throws InterruptedException {
+        String pacote = ia.instalado(this);
+        if (pacote == null) return "app não instalado";
         Intent abrir = getPackageManager().getLaunchIntentForPackage(pacote);
         if (abrir == null) return "app não instalado";
         abrir.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(abrir);
 
-        AccessibilityNodeInfo campo = esperarCampo(pacote, 6000);
+        AccessibilityNodeInfo campo = esperarCampo(ia, 8000);
         if (campo == null) {
-            if (raiz(pacote) == null) {
+            if (raiz(ia) == null) {
                 return "não abriu. Libere \"abrir janelas em segundo plano\"";
             }
             // O app abriu numa tela sem campo de mensagem: usa o Compartilhar.
@@ -117,51 +188,56 @@ public class ServicoEnvio extends AccessibilityService {
                 c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(c);
             } catch (Exception ignorado) { }
-            campo = esperarCampo(pacote, 6000);
+            campo = esperarCampo(ia, 8000);
         }
         if (campo == null) {
-            anotar(pacote, null);
+            anotar(ia, null);
             return "não achei o campo de mensagem";
         }
         Thread.sleep(400); // deixa a tela assentar antes de escrever
 
-        if (!escrever(pacote, texto)) {
-            anotar(pacote, campo);
+        if (!escrever(ia, texto)) {
+            anotar(ia, campo);
             return "não consegui escrever o texto";
         }
 
-        long limite = SystemClock.uptimeMillis() + 6000;
+        long inicio = SystemClock.uptimeMillis();
+        long limite = inicio + 7000;
         while (SystemClock.uptimeMillis() < limite) {
-            AccessibilityNodeInfo r = raiz(pacote);
+            AccessibilityNodeInfo r = raiz(ia);
             campo = r == null ? null : acharCampo(r);
             AccessibilityNodeInfo botao = campo == null ? null : acharEnviar(r, campo);
+            // alguns apps não dão nome ao botão: depois de 2,5 s, vai pela posição
+            if (botao == null && campo != null && contem(campo, texto)
+                    && SystemClock.uptimeMillis() - inicio > 2500) {
+                botao = acharPelaPosicao(r, campo);
+            }
             if (botao != null && clicar(botao)) {
                 // Clica uma vez só: repetir poderia mandar a mensagem em dobro.
-                if (esperarCampoVazio(pacote, texto)) {
+                if (esperarCampoVazio(ia, texto)) {
                     Thread.sleep(1200); // tempo para a mensagem sair antes de trocar de app
                     return "enviado";
                 }
-                anotar(pacote, campo);
+                anotar(ia, campo);
                 return "toquei em enviar, mas confira";
             }
             Thread.sleep(250);
         }
-        anotar(pacote, campo);
+        anotar(ia, campo);
         return "texto escrito, falta tocar em enviar";
     }
 
     // ------------------------------------------------------------ campo
-    private AccessibilityNodeInfo raiz(String pacote) {
+    private AccessibilityNodeInfo raiz(Provedores.Ia ia) {
         if (Build.VERSION.SDK_INT >= 33) clearCache();
         AccessibilityNodeInfo r = getRootInActiveWindow();
-        return r != null && pacote.contentEquals(r.getPackageName() == null ? "" : r.getPackageName())
-                ? r : null;
+        return r != null && ia.ehJanela(r.getPackageName()) ? r : null;
     }
 
-    private AccessibilityNodeInfo esperarCampo(String pacote, long ms) throws InterruptedException {
+    private AccessibilityNodeInfo esperarCampo(Provedores.Ia ia, long ms) throws InterruptedException {
         long limite = SystemClock.uptimeMillis() + ms;
         while (SystemClock.uptimeMillis() < limite) {
-            AccessibilityNodeInfo r = raiz(pacote);
+            AccessibilityNodeInfo r = raiz(ia);
             AccessibilityNodeInfo c = r == null ? null : acharCampo(r);
             if (c != null) return c;
             Thread.sleep(250);
@@ -196,9 +272,9 @@ public class ServicoEnvio extends AccessibilityService {
         return melhor;
     }
 
-    private boolean escrever(String pacote, String texto) throws InterruptedException {
+    private boolean escrever(Provedores.Ia ia, String texto) throws InterruptedException {
         for (int tentativa = 0; tentativa < 3; tentativa++) {
-            AccessibilityNodeInfo r = raiz(pacote);
+            AccessibilityNodeInfo r = raiz(ia);
             AccessibilityNodeInfo campo = r == null ? null : acharCampo(r);
             if (campo != null) {
                 if (contem(campo, texto)) return true;
@@ -215,7 +291,7 @@ public class ServicoEnvio extends AccessibilityService {
                 }
             }
             Thread.sleep(600);
-            r = raiz(pacote);
+            r = raiz(ia);
             campo = r == null ? null : acharCampo(r);
             if (campo != null && contem(campo, texto)) return true;
         }
@@ -232,11 +308,11 @@ public class ServicoEnvio extends AccessibilityService {
         return simples(campo.getText()).contains(alvo);
     }
 
-    private boolean esperarCampoVazio(String pacote, String texto) throws InterruptedException {
+    private boolean esperarCampoVazio(Provedores.Ia ia, String texto) throws InterruptedException {
         long limite = SystemClock.uptimeMillis() + 4000;
         while (SystemClock.uptimeMillis() < limite) {
             Thread.sleep(250);
-            AccessibilityNodeInfo r = raiz(pacote);
+            AccessibilityNodeInfo r = raiz(ia);
             if (r == null) continue;
             AccessibilityNodeInfo c = acharCampo(r);
             if (c == null || !contem(c, texto)) return true;
@@ -255,10 +331,11 @@ public class ServicoEnvio extends AccessibilityService {
         String t = rotulo == null ? "" : rotulo.trim().toLowerCase(Locale.ROOT);
         String i = id == null ? "" : id.toLowerCase(Locale.ROOT);
         if (i.endsWith("send") || i.contains("send_button") || i.contains("sendbutton")
-                || i.contains("send-button")) return true;
+                || i.contains("send-button") || i.contains("submit_button")) return true;
         if (t.isEmpty() || t.length() > 32) return false;
         if (!(t.equals("send") || t.startsWith("send ") || t.equals("enviar")
-                || t.startsWith("enviar ") || t.equals("submit"))) return false;
+                || t.startsWith("enviar ") || t.equals("submit")
+                || t.equals("发送"))) return false;
         for (String nao : new String[]{"feedback", "file", "arquivo", "foto", "photo", "imag"}) {
             if (t.contains(nao)) return false;
         }
@@ -279,6 +356,35 @@ public class ServicoEnvio extends AccessibilityService {
             if (rn.isEmpty() || rn.centerY() < rc.top - rn.height()) continue;
             int distancia = Math.abs(rn.centerY() - rc.bottom);
             if (distancia < menor) { menor = distancia; melhor = n; }
+        }
+        return melhor;
+    }
+
+    private static boolean semNome(AccessibilityNodeInfo n) {
+        for (AccessibilityNodeInfo f : todos(n)) {
+            if (!simples(f.getContentDescription()).isEmpty() || !simples(f.getText()).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Botão sem nome mais à direita, na faixa do campo: com texto escrito, é o Enviar.
+        Botões com nome (microfone, voz, anexo) nunca entram aqui. */
+    private static AccessibilityNodeInfo acharPelaPosicao(AccessibilityNodeInfo raiz,
+                                                          AccessibilityNodeInfo campo) {
+        Rect tela = area(raiz);
+        Rect rc = area(campo);
+        AccessibilityNodeInfo melhor = null;
+        int direita = tela.left + tela.width() * 3 / 4;
+        for (AccessibilityNodeInfo n : todos(raiz)) {
+            if (n.isEditable() || !n.isClickable() || !n.isEnabled() || !n.isVisibleToUser()) continue;
+            Rect r = area(n);
+            if (r.isEmpty() || r.width() > tela.width() / 4 || r.height() > r.width() * 2) continue;
+            if (r.centerY() < rc.top || r.top > rc.bottom + tela.height() / 8) continue;
+            if (r.centerX() <= direita || !semNome(n)) continue;
+            direita = r.centerX();
+            melhor = n;
         }
         return melhor;
     }
@@ -307,9 +413,9 @@ public class ServicoEnvio extends AccessibilityService {
     }
 
     /** Guarda só os nomes dos botões perto do campo (nunca a conversa), para ajuste. */
-    private void anotar(String pacote, AccessibilityNodeInfo campo) {
-        StringBuilder s = new StringBuilder(pacote);
-        AccessibilityNodeInfo r = raiz(pacote);
+    private void anotar(Provedores.Ia ia, AccessibilityNodeInfo campo) {
+        StringBuilder s = new StringBuilder(ia.nome);
+        AccessibilityNodeInfo r = raiz(ia);
         if (r != null) {
             int topo = campo == null ? 0 : area(campo).top - 200;
             for (AccessibilityNodeInfo n : todos(r)) {
@@ -324,6 +430,6 @@ public class ServicoEnvio extends AccessibilityService {
             }
         }
         getSharedPreferences("envio", MODE_PRIVATE).edit()
-                .putString("diag_" + pacote, s.toString()).apply();
+                .putString("diag_" + ia.id, s.toString()).apply();
     }
 }

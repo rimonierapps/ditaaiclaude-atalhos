@@ -10,8 +10,8 @@ android {
         applicationId 'br.rimonier.ditaaiclaude'
         minSdk 28
         targetSdk 34
-        versionCode 59
-        versionName '59'
+        versionCode 60
+        versionName '60'
         manifestPlaceholders = [appLabel: "DitaAíClaude (atalhos)"]
     }
 

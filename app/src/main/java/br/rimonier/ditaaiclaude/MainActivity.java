@@ -1352,6 +1352,9 @@ public class MainActivity extends Activity {
         status("ok", "Layout do teclado: " + n);
     }
 
+    /** Tela visível no momento; o botão flutuante fala com ela. */
+    static volatile MainActivity naFrente;
+
     WebView web;
     SharedPreferences prefs;
     BluetoothAdapter adaptador;
@@ -1746,12 +1749,33 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        naFrente = this;
+        Intent chegada = getIntent();
+        if (chegada != null && chegada.getBooleanExtra("ditar", false)) {
+            chegada.removeExtra("ditar");
+            ui.postDelayed(() -> {
+                if (naFrente == this && !segurando) iniciarFala(true);
+            }, 400);
+        }
         if (registrado && pc == null) conectarSalvo();
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+    }
+
+    /** Modo toque: um toque começa a ouvir, o seguinte envia. */
+    void alternarDitadoCelular() {
+        if (segurando) pararFala(true);
+        else iniciarFala(true);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        if (naFrente == this) naFrente = null;
         // sair do app cancela o ditado em andamento (não envia texto parcial)
         if (segurando || ouvindo) {
             try { pararFala(false); } catch (Exception ignorado) { }
@@ -1826,7 +1850,7 @@ public class MainActivity extends Activity {
     String ultimoParcial = "";
     volatile boolean segurando;
     volatile boolean jaEnviado;
-    // destino do ditado atual: false = PC, true = ChatGPT + Claude no celular
+    // destino do ditado atual: false = PC, true = IAs no celular
     volatile boolean paraCelular;
     int sessaoFala;
 
@@ -1967,8 +1991,13 @@ public class MainActivity extends Activity {
         enviarAcumulado();
     }
 
-    // ------------------------------------------------------------ ChatGPT + Claude
+    // ------------------------------------------------------------ IAs no celular
     boolean envioPronto() {
+        if (Provedores.ativas(this).isEmpty()) {
+            status("erro", "Marque pelo menos uma IA.");
+            web.post(() -> web.evaluateJavascript("window.sefProvedores && window.sefProvedores()", null));
+            return false;
+        }
         if (ServicoEnvio.instancia != null) return true;
         status("erro", "Falta ligar o serviço de envio (só na primeira vez).");
         web.post(() -> web.evaluateJavascript("window.sefConfCelular && window.sefConfCelular()", null));
@@ -1983,7 +2012,7 @@ public class MainActivity extends Activity {
                 status("aviso", "Ainda estou enviando a mensagem anterior.");
                 return;
             }
-            status("aviso", "Enviando ao ChatGPT e ao Claude…");
+            status("aviso", "Enviando às IAs marcadas…");
             web.evaluateJavascript(
                     "window.sefEnviado && window.sefEnviado(" + JSONObject.quote(texto) + ")", null);
         });
@@ -2557,10 +2586,35 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** Dita para o ChatGPT e o Claude do próprio celular. */
+        /** Dita para as IAs do próprio celular (se já estiver ouvindo, envia). */
         @JavascriptInterface
         public void falarIniciarCelular() {
-            iniciarFala(true);
+            alternarDitadoCelular();
+        }
+
+        @JavascriptInterface
+        public String provedores() {
+            return Provedores.json(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String outrosApps() {
+            return Provedores.outrosJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void marcarProvedor(String id, boolean ligar) {
+            Provedores.marcar(MainActivity.this, id, ligar);
+        }
+
+        @JavascriptInterface
+        public void adicionarProvedor(String pacote) {
+            Provedores.adicionar(MainActivity.this, pacote);
+        }
+
+        @JavascriptInterface
+        public void removerProvedor(String pacote) {
+            Provedores.remover(MainActivity.this, pacote);
         }
 
         @JavascriptInterface
@@ -2583,8 +2637,10 @@ public class MainActivity extends Activity {
         public void copiarDiagnostico() {
             SharedPreferences p = getSharedPreferences("envio", MODE_PRIVATE);
             StringBuilder s = new StringBuilder(p.getString("resumo", "Nenhum envio ainda."));
-            for (String[] d : ServicoEnvio.DESTINOS) {
-                s.append("\n\n").append(p.getString("diag_" + d[0], d[0] + ": sem falhas"));
+            for (Provedores.Ia d : Provedores.ativas(MainActivity.this)) {
+                s.append("\n\n").append(d.nome).append(": ")
+                        .append(p.getString("res_" + d.id, "sem envio")).append("\n")
+                        .append(p.getString("diag_" + d.id, ""));
             }
             ui.post(() -> {
                 android.content.ClipboardManager c =

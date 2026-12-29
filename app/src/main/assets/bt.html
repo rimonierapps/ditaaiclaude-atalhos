@@ -100,6 +100,18 @@
   #pico.fora { background: #143a26; border-color: #2c5a45; color: #9fe0b8; }
   #segLinux.cancelar { background: #4a4f57; transform: scale(.97); }
 
+  .painel.cheia { bottom: 0; max-height: none; z-index: 6; }
+  .painel button small { display: block; font-size: 12px; opacity: .85; margin-top: 3px; }
+  .prov { display: flex; align-items: center; gap: 12px; padding: 12px; margin-bottom: 6px;
+    border: 1px solid var(--borda); border-radius: 10px; background: var(--cartao); font-size: 16px; }
+  .prov.on { border-color: var(--verde); }
+  .prov.falta { opacity: .5; }
+  .painel .prov input { width: 24px; height: 24px; padding: 0; flex: none; accent-color: var(--verde); }
+  .prov span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .prov small { display: block; font-size: 12px; color: var(--fraco); margin-top: 2px; }
+  .painel .prov button { flex: none; padding: 6px 12px; }
+  #outrosProv button { display: block; width: 100%; margin-bottom: 6px; }
+
   #celWrap { display: flex; gap: 8px; flex: none; }
   #segCel { flex: 1; min-height: 62px; font-size: 16px; border: none; color: #fff;
     background: linear-gradient(160deg, #4f8fe0, #2f63ad); }
@@ -166,9 +178,9 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v59</span>
+  <span id="versao">v60</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
-  <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
+  <button class="hbtn" id="btnConf" aria-label="Opções">⚙</button>
 </header>
 
 <div id="barraApps">
@@ -195,8 +207,8 @@
 </div>
 
 <div id="celWrap">
-  <button class="b seg" id="segCel">🎙️ ChatGPT + Claude<small>no celular · solte envia · ← cancela</small></button>
-  <button class="b" id="enviarCel">Enviar texto<small>aos dois</small></button>
+  <button class="b seg" id="segCel"><span id="nomesCel">ChatGPT + Claude</span><small>no celular · solte envia · ← cancela</small></button>
+  <button class="b" id="enviarCel">Enviar texto<small>às IAs</small></button>
 </div>
 
 <div id="meio">
@@ -233,6 +245,9 @@
 </div><!-- base -->
 
 <div id="conf" class="painel">
+  <h3>Opções</h3>
+  <button id="abrirProv" class="forte">🤖 Provedores de IA (LLMs)<small id="resumoProv"></small></button>
+  <button id="abrirConfCel">Configurar o envio no celular</button>
   <h3>Escolha o PC</h3>
   <div id="lista"></div>
   <h3>Primeira vez? Parear com o PC</h3>
@@ -245,9 +260,6 @@
     <input id="msVel" type="number" min="1" max="80" step="1" inputmode="numeric" placeholder="ms">
     <button id="salvarVel">Salvar ms</button>
   </div>
-  <h3>ChatGPT + Claude no celular</h3>
-  <button id="abrirConfCel" class="forte">Configurar o envio</button>
-
   <h3>Atalhos</h3>
   <button id="confPagina" class="forte">＋ Nova página de atalhos</button>
   <button id="confRestaurar" class="forte">↺ Restaurar atalhos padrão</button>
@@ -281,15 +293,25 @@
   </div>
 </div>
 
+<div id="prov" class="painel cheia">
+  <h3>Provedores de IA (LLMs)</h3>
+  <div class="dica">Marque as IAs que recebem o seu ditado. O envio segue a ordem alfabética.</div>
+  <div id="listaProv"></div>
+  <button id="provMais">＋ Adicionar outro app instalado</button>
+  <div id="outrosProv"></div>
+  <button id="fecharProv" class="forte">Pronto</button>
+</div>
+
 <div id="confCel" class="painel">
-  <h3>ChatGPT + Claude no celular</h3>
+  <h3>Envio às IAs no celular</h3>
   <div id="estadoCel" class="dica"></div>
   <button id="celAcess" class="forte">1. Ligar em Acessibilidade</button>
-  <div class="dica">Procure "DitaAí: enviar ao ChatGPT e ao Claude" (em Apps baixados) e ligue.</div>
+  <div class="dica">Procure "DitaAí: enviar às IAs" (em Apps baixados) e ligue.</div>
   <button id="celInfo">2. Se aparecer "Configuração restrita"</button>
   <div class="dica">Nesta tela, toque nos três pontinhos → "Permitir configurações restritas". Depois repita o passo 1.</div>
   <button id="celJanelas">3. Abrir janelas em segundo plano</button>
-  <div class="dica">No Xiaomi/Poco: permita "Abrir novas janelas enquanto executa em segundo plano". Sem isso o segundo app pode não abrir.</div>
+  <div class="dica">No Xiaomi/Poco: permita "Abrir novas janelas enquanto executa em segundo plano". Sem isso as próximas IAs podem não abrir.</div>
+  <div class="dica"><b>Botão flutuante:</b> com o serviço ligado, o botão de acessibilidade do Android começa o ditado de qualquer tela. Toque de novo para enviar; durante o envio, um toque interrompe. Se ele não aparecer, ligue o "Atalho" na mesma tela do passo 1.</div>
   <button id="celDiag">Copiar diagnóstico do último envio</button>
   <button id="fecharCel">Fechar</button>
 </div>
@@ -340,7 +362,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v59";
+  const VERSAO = "v60";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -583,7 +605,81 @@
     el.addEventListener("pointercancel", (e) => { if (e.pointerType === "mouse") terminar(true); });
   })();
 
-  // ----- ditado para o ChatGPT + Claude deste celular -----
+  // ----- provedores de IA (LLMs) -----
+  function lerProv() {
+    try { return JSON.parse(NATIVO.provedores()) || []; } catch (e) { return []; }
+  }
+  function resumirProv() {
+    const nomes = lerProv().filter((p) => p.ativo).map((p) => p.nome);
+    $("#nomesCel").textContent = "🎙️ " + (nomes.length === 0 ? "Escolha as IAs"
+      : nomes.length <= 2 ? nomes.join(" + ") : "Ditar para " + nomes.length + " IAs");
+    $("#resumoProv").textContent = nomes.length ? "Ativas: " + nomes.join(", ") : "Nenhuma ativa";
+  }
+  function desenharProv() {
+    const caixa = $("#listaProv");
+    caixa.innerHTML = "";
+    lerProv().forEach((p) => {
+      const l = document.createElement("label");
+      l.className = "prov" + (p.ativo ? " on" : "") + (p.instalado ? "" : " falta");
+      const c = document.createElement("input");
+      c.type = "checkbox"; c.checked = p.ativo;
+      c.disabled = !p.instalado && !p.ativo;
+      c.onchange = () => {
+        vibrar(20);
+        try { NATIVO.marcarProvedor(p.id, c.checked); } catch (e) {}
+        desenharProv();
+      };
+      const t = document.createElement("span");
+      t.textContent = p.nome;
+      const s = document.createElement("small");
+      s.textContent = !p.instalado ? "não instalado" : p.ultimo ? "último envio: " + p.ultimo : "";
+      if (s.textContent) t.appendChild(s);
+      l.append(c, t);
+      if (p.extra) {
+        const x = document.createElement("button");
+        x.textContent = "✕";
+        x.onclick = (e) => {
+          e.preventDefault();
+          try { NATIVO.removerProvedor(p.id); } catch (er) {}
+          desenharProv();
+        };
+        l.appendChild(x);
+      }
+      caixa.appendChild(l);
+    });
+    resumirProv();
+  }
+  window.sefProvedores = function () {
+    $("#conf").classList.remove("aberta");
+    $("#outrosProv").innerHTML = "";
+    desenharProv();
+    $("#prov").classList.add("aberta");
+    $("#prov").scrollTop = 0;
+  };
+  $("#abrirProv").onclick = window.sefProvedores;
+  $("#fecharProv").onclick = () => $("#prov").classList.remove("aberta");
+  $("#provMais").onclick = () => {
+    const caixa = $("#outrosProv");
+    if (caixa.childElementCount) { caixa.innerHTML = ""; return; }
+    let apps = [];
+    try { apps = JSON.parse(NATIVO.outrosApps()) || []; } catch (e) {}
+    caixa.innerHTML = '<div class="dica" style="margin-bottom:6px">Escolha só apps de IA: o texto é enviado na conversa que estiver aberta nele.</div>';
+    apps.forEach((a) => {
+      const b = document.createElement("button");
+      b.textContent = a.nome;
+      b.onclick = () => {
+        try { NATIVO.adicionarProvedor(a.id); } catch (e) {}
+        caixa.innerHTML = "";
+        desenharProv();
+        window.sefStatus("aviso", a.nome + " adicionado.");
+      };
+      caixa.appendChild(b);
+    });
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) desenharProv(); });
+  resumirProv();
+
+  // ----- ditado para as IAs deste celular -----
   (function () {
     const el = $("#segCel");
     let preso = false, cancelar = false, x0 = 0;
@@ -956,7 +1052,7 @@
     window.sefStatus("ok", "Atalhos restaurados.");
   };
 
-  $("#btnConf").onclick = () => { montarLista(); desenharLayouts(); $("#conf").classList.toggle("aberta"); };
+  $("#btnConf").onclick = () => { resumirProv(); montarLista(); desenharLayouts(); $("#conf").classList.toggle("aberta"); };
   $("#fechar").onclick = () => $("#conf").classList.remove("aberta");
   $("#visivel").onclick = () => { try { NATIVO.ficarVisivel(); } catch (e) {} };
 
@@ -1168,7 +1264,7 @@
       if (el && el.classList.contains("aberta")) { el.classList.remove("aberta"); return true; }
       return false;
     };
-    return fechar("pad") || fechar("confCel") || fechar("addConf") || fechar("conf") || fechar("fila") || fechar("ias") || fechar("horarios");
+    return fechar("pad") || fechar("prov") || fechar("confCel") || fechar("addConf") || fechar("conf") || fechar("fila") || fechar("ias") || fechar("horarios");
   };
 
   // ----- teclado só abre na caixa: tocar fora fecha -----

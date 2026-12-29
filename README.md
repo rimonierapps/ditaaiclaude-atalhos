@@ -14,12 +14,13 @@ No meio da tela há um campo onde você digita ou usa o microfone do teclado do
 Android. Toque em **Digitar** e o texto é enviado ao PC por Bluetooth, como se
 tivesse sido digitado — inclusive acentos, que seguem o layout ABNT2 do PC.
 
-## ChatGPT + Claude no celular (v59)
+## IAs no celular (v60)
 
-Segure **ChatGPT + Claude**, fale e solte: o app abre o ChatGPT, escreve e envia; depois faz
-o mesmo no Claude. **Enviar texto aos dois** manda o que estiver no campo. Não usa o PC.
+Segure o botão azul, fale e solte: o app abre cada IA marcada, escreve e envia.
+Escolha em ⚙ → **Provedores de IA (LLMs)** (padrão: ChatGPT e Claude; a lista fica em
+`Provedores.java`). O botão flutuante de acessibilidade dita de qualquer tela. **Enviar texto** manda o que estiver no campo. Não usa o PC.
 
-Só na primeira vez: ⚙ → **Configurar o envio** e siga os três passos (serviço de acessibilidade).
+Só na primeira vez: ⚙ → **Configurar o envio no celular** e siga os três passos (serviço de acessibilidade).
 O código está em `ServicoEnvio.java`; se um dos apps mudar o nome do botão de enviar, ajuste `ehEnviar`.
 
 ## Como usar (v4: Bluetooth)

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="envio_nome">DitaAí: enviar ao ChatGPT e ao Claude</string>
-    <string name="envio_descricao">Quando você dita ou toca em enviar no DitaAíClaude, este serviço abre o ChatGPT e depois o Claude, escreve o seu texto e toca no botão de enviar. Só age nesses dois apps e só quando você pede.</string>
+    <string name="envio_nome">DitaAí: enviar às IAs</string>
+    <string name="envio_descricao">Quando você dita ou toca em enviar no DitaAíClaude, este serviço abre cada IA que você marcou em Provedores de IA, escreve o seu texto e toca no botão de enviar. Só age nesses apps e só quando você pede. O botão flutuante começa o ditado de qualquer tela.</string>
 </resources>
