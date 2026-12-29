@@ -1826,6 +1826,9 @@ public class MainActivity extends Activity {
     String ultimoParcial = "";
     volatile boolean segurando;
     volatile boolean jaEnviado;
+    // destino do ditado atual: false = PC, true = ChatGPT + Claude no celular
+    volatile boolean paraCelular;
+    int sessaoFala;
 
     Intent intencaoEscuta() {
         Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -1851,8 +1854,11 @@ public class MainActivity extends Activity {
         } catch (Exception ignorado) { }
     }
 
-    void iniciarFala() {
+    void iniciarFala() { iniciarFala(false); }
+
+    void iniciarFala(boolean celular) {
         ui.post(() -> {
+            if (celular && !envioPronto()) return;
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2);
                 status("aviso", "Permita o microfone e segure de novo.");
@@ -1870,6 +1876,8 @@ public class MainActivity extends Activity {
             ultimoParcial = "";
             ultimaFinalMs = System.currentTimeMillis();
             jaEnviado = false;
+            paraCelular = celular;
+            sessaoFala++;
             falaCancelada = false;
             segurando = true;
             ouvindo = true;
@@ -1914,7 +1922,13 @@ public class MainActivity extends Activity {
             if (fala == null) return;
             status("aviso", confirmar ? "Enviando o que foi falado…" : "Cancelando…");
             try { fala.stopListening(); } catch (Exception ignorado) { }
-            if (confirmar) {
+            if (confirmar && paraCelular) {
+                // espera a última frase; enviar já cortaria o fim do ditado
+                final int sessao = sessaoFala;
+                ui.postDelayed(() -> {
+                    if (sessao == sessaoFala) fecharDitadoCelular();
+                }, 1800);
+            } else if (confirmar) {
                 enviarAcumulado();
                 // se o resultado final não vier, usa o último texto parcial
                 ui.postDelayed(() -> {
@@ -1934,9 +1948,66 @@ public class MainActivity extends Activity {
         if (texto.isEmpty()) return;
         jaEnviado = true;
         mostrarFala(texto);
-        enviarTexto(texto, true);
+        if (paraCelular) enviarNoCelular(texto);
+        else enviarTexto(texto, true);
         acumulado = "";
         ultimoParcial = "";
+    }
+
+    /** Fecha o ditado com o que houver, incluindo a última frase parcial. */
+    void fecharDitadoCelular() {
+        if (jaEnviado) return;
+        acumulado = (acumulado + " " + ultimoParcial).trim();
+        ultimoParcial = "";
+        if (acumulado.isEmpty()) {
+            jaEnviado = true;
+            status("aviso", "Não ouvi nada. Segure e fale de novo.");
+            return;
+        }
+        enviarAcumulado();
+    }
+
+    // ------------------------------------------------------------ ChatGPT + Claude
+    boolean envioPronto() {
+        if (ServicoEnvio.instancia != null) return true;
+        status("erro", "Falta ligar o serviço de envio (só na primeira vez).");
+        web.post(() -> web.evaluateJavascript("window.sefConfCelular && window.sefConfCelular()", null));
+        return false;
+    }
+
+    void enviarNoCelular(String texto) {
+        ui.post(() -> {
+            if (texto == null || texto.trim().isEmpty() || !envioPronto()) return;
+            ServicoEnvio s = ServicoEnvio.instancia;
+            if (s == null || !s.enviarParaTodos(texto.trim())) {
+                status("aviso", "Ainda estou enviando a mensagem anterior.");
+                return;
+            }
+            status("aviso", "Enviando ao ChatGPT e ao Claude…");
+            web.evaluateJavascript(
+                    "window.sefEnviado && window.sefEnviado(" + JSONObject.quote(texto) + ")", null);
+        });
+    }
+
+    void abrirAjuste(String qual) {
+        ui.post(() -> {
+            Uri pacote = Uri.fromParts("package", getPackageName(), null);
+            Intent detalhes = new Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pacote);
+            Intent i = detalhes;
+            if ("acessibilidade".equals(qual)) {
+                i = new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
+            } else if ("janelas".equals(qual)) {
+                // tela "Outras permissões" do HyperOS/MIUI
+                i = new Intent("miui.intent.action.APP_PERM_EDITOR");
+                i.putExtra("extra_pkgname", getPackageName());
+            }
+            try {
+                startActivity(i);
+            } catch (Exception e) {
+                try { startActivity(detalhes); } catch (Exception ignorado) { }
+            }
+        });
     }
 
     long ultimaFinalMs = 0;
@@ -2031,6 +2102,10 @@ public class MainActivity extends Activity {
             // 6 = silêncio, 7 = não entendeu, 8 = ocupado: segue ouvindo
             if (segurando && (codigo == 6 || codigo == 7 || codigo == 8)) {
                 continuarOuvindo();
+                return;
+            }
+            if (paraCelular && !segurando) {
+                fecharDitadoCelular();
                 return;
             }
             segurando = false;
@@ -2480,6 +2555,43 @@ public class MainActivity extends Activity {
             } else {
                 iniciarFala();
             }
+        }
+
+        /** Dita para o ChatGPT e o Claude do próprio celular. */
+        @JavascriptInterface
+        public void falarIniciarCelular() {
+            iniciarFala(true);
+        }
+
+        @JavascriptInterface
+        public void enviarCelular(String texto) {
+            enviarNoCelular(texto);
+        }
+
+        @JavascriptInterface
+        public boolean envioLigado() {
+            return ServicoEnvio.instancia != null;
+        }
+
+        @JavascriptInterface
+        public void ajuste(String qual) {
+            abrirAjuste(qual);
+        }
+
+        /** Copia o resultado do último envio e os nomes dos botões vistos. */
+        @JavascriptInterface
+        public void copiarDiagnostico() {
+            SharedPreferences p = getSharedPreferences("envio", MODE_PRIVATE);
+            StringBuilder s = new StringBuilder(p.getString("resumo", "Nenhum envio ainda."));
+            for (String[] d : ServicoEnvio.DESTINOS) {
+                s.append("\n\n").append(p.getString("diag_" + d[0], d[0] + ": sem falhas"));
+            }
+            ui.post(() -> {
+                android.content.ClipboardManager c =
+                        (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                c.setPrimaryClip(android.content.ClipData.newPlainText("diagnóstico", s));
+                status("aviso", "Diagnóstico copiado.");
+            });
         }
 
         @JavascriptInterface

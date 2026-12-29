@@ -100,6 +100,14 @@
   #pico.fora { background: #143a26; border-color: #2c5a45; color: #9fe0b8; }
   #segLinux.cancelar { background: #4a4f57; transform: scale(.97); }
 
+  #celWrap { display: flex; gap: 8px; flex: none; }
+  #segCel { flex: 1; min-height: 62px; font-size: 16px; border: none; color: #fff;
+    background: linear-gradient(160deg, #4f8fe0, #2f63ad); }
+  #segCel small, #enviarCel small { color: #dbe9ff; }
+  #segCel.ativo { background: #178a4c; }
+  #segCel.cancelar { background: #4a4f57; }
+  #enviarCel { width: 30%; background: #1c2c44; border-color: #2d4466; }
+
   #rodape { display: flex; flex-direction: column; gap: 8px; }
   #rodapeAcoes { display: flex; gap: 8px; align-items: stretch; }
   #campoWrap { position: relative; flex: none; width: 100%; display: flex; }
@@ -158,7 +166,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v58</span>
+  <span id="versao">v59</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnConf" aria-label="Conectar">⚙</button>
 </header>
@@ -184,6 +192,11 @@
 <div id="campoWrap">
   <textarea id="texto" placeholder="Digite ou dite aqui…" enterkeyhint="send"></textarea>
   <button id="enter" title="Enter">⏎</button>
+</div>
+
+<div id="celWrap">
+  <button class="b seg" id="segCel">🎙️ ChatGPT + Claude<small>no celular · solte envia · ← cancela</small></button>
+  <button class="b" id="enviarCel">Enviar texto<small>aos dois</small></button>
 </div>
 
 <div id="meio">
@@ -232,6 +245,9 @@
     <input id="msVel" type="number" min="1" max="80" step="1" inputmode="numeric" placeholder="ms">
     <button id="salvarVel">Salvar ms</button>
   </div>
+  <h3>ChatGPT + Claude no celular</h3>
+  <button id="abrirConfCel" class="forte">Configurar o envio</button>
+
   <h3>Atalhos</h3>
   <button id="confPagina" class="forte">＋ Nova página de atalhos</button>
   <button id="confRestaurar" class="forte">↺ Restaurar atalhos padrão</button>
@@ -263,6 +279,19 @@
     <button id="padRodaCima">↑</button>
     <button id="padRodaBaixo">↓</button>
   </div>
+</div>
+
+<div id="confCel" class="painel">
+  <h3>ChatGPT + Claude no celular</h3>
+  <div id="estadoCel" class="dica"></div>
+  <button id="celAcess" class="forte">1. Ligar em Acessibilidade</button>
+  <div class="dica">Procure "DitaAí: enviar ao ChatGPT e ao Claude" (em Apps baixados) e ligue.</div>
+  <button id="celInfo">2. Se aparecer "Configuração restrita"</button>
+  <div class="dica">Nesta tela, toque nos três pontinhos → "Permitir configurações restritas". Depois repita o passo 1.</div>
+  <button id="celJanelas">3. Abrir janelas em segundo plano</button>
+  <div class="dica">No Xiaomi/Poco: permita "Abrir novas janelas enquanto executa em segundo plano". Sem isso o segundo app pode não abrir.</div>
+  <button id="celDiag">Copiar diagnóstico do último envio</button>
+  <button id="fecharCel">Fechar</button>
 </div>
 
 <div id="horarios" class="painel">
@@ -311,7 +340,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v58";
+  const VERSAO = "v59";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [
@@ -552,6 +581,65 @@
     // fallback para quem usa mouse/teclado (emulador, desktop)
     el.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") terminar(false); });
     el.addEventListener("pointercancel", (e) => { if (e.pointerType === "mouse") terminar(true); });
+  })();
+
+  // ----- ditado para o ChatGPT + Claude deste celular -----
+  (function () {
+    const el = $("#segCel");
+    let preso = false, cancelar = false, x0 = 0;
+    const ligado = () => { try { return !!NATIVO && NATIVO.envioLigado(); } catch (x) { return false; } };
+    window.sefConfCelular = function () {
+      $("#conf").classList.remove("aberta");
+      const on = ligado();
+      $("#estadoCel").textContent = on ? "✅ Serviço ligado." : "⚠️ Serviço desligado. Siga os passos (só na primeira vez).";
+      $("#confCel").classList.add("aberta");
+    };
+    function terminar(cancelou) {
+      if (!preso) return;
+      const c = cancelar || cancelou;
+      preso = false; cancelar = false;
+      el.classList.remove("ativo", "cancelar");
+      vibrar(c ? 20 : 40);
+      try { if (c) NATIVO.falarCancelar(); else NATIVO.falarConfirmar(); } catch (x) {}
+    }
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+    el.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      if (preso) return;
+      if (!ligado()) { window.sefConfCelular(); return; }
+      try { document.activeElement.blur(); } catch (x) {}
+      preso = true; cancelar = false; x0 = e.touches[0].clientX;
+      el.classList.add("ativo");
+      vibrar(25);
+      try { NATIVO.falarIniciarCelular(); } catch (x) {}
+    }, { passive: false });
+    el.addEventListener("touchmove", (e) => {
+      if (!preso) return;
+      e.preventDefault();
+      if (!cancelar && e.touches[0].clientX - x0 < -45) {
+        cancelar = true; vibrar(35); el.classList.add("cancelar");
+        window.sefStatus("erro", "Solte para CANCELAR");
+      }
+    }, { passive: false });
+    el.addEventListener("touchend", (e) => { e.preventDefault(); terminar(false); }, { passive: false });
+    el.addEventListener("touchcancel", () => terminar(true));
+
+    $("#enviarCel").onclick = () => {
+      const texto = $("#texto").value.trim();
+      if (!texto) { window.sefStatus("aviso", "Escreva ou dite um texto primeiro."); return; }
+      vibrar(25);
+      try { NATIVO && NATIVO.enviarCelular(texto); } catch (x) {}
+    };
+    const ajuste = (q) => () => { try { NATIVO && NATIVO.ajuste(q); } catch (x) {} };
+    $("#abrirConfCel").onclick = window.sefConfCelular;
+    $("#celAcess").onclick = ajuste("acessibilidade");
+    $("#celInfo").onclick = ajuste("info");
+    $("#celJanelas").onclick = ajuste("janelas");
+    $("#celDiag").onclick = () => { try { NATIVO && NATIVO.copiarDiagnostico(); } catch (x) {} };
+    $("#fecharCel").onclick = () => $("#confCel").classList.remove("aberta");
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && $("#confCel").classList.contains("aberta")) window.sefConfCelular();
+    });
   })();
 
   // ----- rodapé -----
@@ -1080,7 +1168,7 @@
       if (el && el.classList.contains("aberta")) { el.classList.remove("aberta"); return true; }
       return false;
     };
-    return fechar("pad") || fechar("addConf") || fechar("conf") || fechar("fila") || fechar("ias") || fechar("horarios");
+    return fechar("pad") || fechar("confCel") || fechar("addConf") || fechar("conf") || fechar("fila") || fechar("ias") || fechar("horarios");
   };
 
   // ----- teclado só abre na caixa: tocar fora fecha -----

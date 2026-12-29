@@ -18,6 +18,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
 
+    <!-- Apps que recebem o ditado no próprio celular -->
+    <queries>
+        <package android:name="com.openai.chatgpt" />
+        <package android:name="com.anthropic.claude" />
+    </queries>
+
     <application
         android:usesCleartextTraffic="true"
         android:allowBackup="false"
@@ -40,6 +46,18 @@
             android:name=".ServicoTeclado"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+        <service
+            android:name=".ServicoEnvio"
+            android:exported="true"
+            android:label="@string/envio_nome"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/envio" />
+        </service>
     </application>
 
 </manifest>
