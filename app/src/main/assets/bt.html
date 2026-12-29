@@ -178,7 +178,7 @@
 <header>
   <div id="luz"></div>
   <div id="status">Iniciando…</div>
-  <span id="versao">v60</span>
+  <span id="versao">v61</span>
   <button class="hbtn" id="pico" title="Horário de pico">…</button>
   <button class="hbtn" id="btnConf" aria-label="Opções">⚙</button>
 </header>
@@ -311,7 +311,7 @@
   <div class="dica">Nesta tela, toque nos três pontinhos → "Permitir configurações restritas". Depois repita o passo 1.</div>
   <button id="celJanelas">3. Abrir janelas em segundo plano</button>
   <div class="dica">No Xiaomi/Poco: permita "Abrir novas janelas enquanto executa em segundo plano". Sem isso as próximas IAs podem não abrir.</div>
-  <div class="dica"><b>Botão flutuante:</b> com o serviço ligado, o botão de acessibilidade do Android começa o ditado de qualquer tela. Toque de novo para enviar; durante o envio, um toque interrompe. Se ele não aparecer, ligue o "Atalho" na mesma tela do passo 1.</div>
+  <div class="dica"><b>Botão flutuante (opcional, desligado):</b> para ditar de qualquer tela, ligue "DitaAí: botão flutuante" na tela do passo 1. O envio funciona sem ele.</div>
   <button id="celDiag">Copiar diagnóstico do último envio</button>
   <button id="fecharCel">Fechar</button>
 </div>
@@ -362,7 +362,7 @@
   "use strict";
   const NATIVO = window.Android || null;
   const $ = (s) => document.querySelector(s);
-  const VERSAO = "v60";
+  const VERSAO = "v61";
 
   // ----- atalhos padrão (todos vão para o topo) -----
   const PADRAO = [

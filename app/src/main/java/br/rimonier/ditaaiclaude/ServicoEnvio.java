@@ -1,6 +1,5 @@
 package br.rimonier.ditaaiclaude;
 
-import android.accessibilityservice.AccessibilityButtonController;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.GestureDescription;
@@ -47,15 +46,6 @@ public class ServicoEnvio extends AccessibilityService {
     protected void onServiceConnected() {
         instancia = this;
         limitarApps();
-        try {
-            getAccessibilityButtonController().registerAccessibilityButtonCallback(
-                    new AccessibilityButtonController.AccessibilityButtonCallback() {
-                        @Override
-                        public void onClicked(AccessibilityButtonController c) {
-                            botaoFlutuante();
-                        }
-                    });
-        } catch (Exception ignorado) { }
     }
 
     /** O Android só entrega a este serviço os eventos dos apps marcados. */
@@ -73,7 +63,7 @@ public class ServicoEnvio extends AccessibilityService {
     }
 
     /** Toque: começa a ouvir; outro toque: envia; durante o envio: interrompe. */
-    private void botaoFlutuante() {
+    void botaoFlutuante() {
         if (ocupado.get()) {
             cancelar = true;
             Toast.makeText(this, "Parando o envio…", Toast.LENGTH_SHORT).show();
